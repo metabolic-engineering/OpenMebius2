@@ -37,6 +37,10 @@ jobs:
         uses: matlab-actions/setup-matlab@v2
         with:
           release: R2026a
+          products: >-
+            Optimization_Toolbox
+            Statistics_and_Machine_Learning_Toolbox
+            Parallel_Computing_Toolbox
 
       - name: Run extended test profile
         uses: matlab-actions/run-command@v2

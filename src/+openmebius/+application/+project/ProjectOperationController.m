@@ -75,11 +75,12 @@ classdef ProjectOperationController < handle
 
         end % constructor
 
-        function outcome = open(obj, projectInput)
+        function outcome = open(obj, projectInput, options)
 
             arguments
                 obj
                 projectInput (1, 1) string
+                options.AllowEmptyExperiments (1, 1) logical = false
             end
 
             outcome = obj.execute(@openProject);
@@ -88,7 +89,12 @@ classdef ProjectOperationController < handle
 
                 session = obj.OpenProjectUseCase.execute(projectInput);
                 session = obj.MigrationService.migrate(session);
-                artifacts = obj.ArtifactRepository.load(session);
+                if options.AllowEmptyExperiments
+                    artifacts = obj.ArtifactRepository.load( ...
+                        session, AllowEmptyExperiments = true);
+                else
+                    artifacts = obj.ArtifactRepository.load(session);
+                end
                 result = openmebius.application.project ...
                     .ProjectOperationResult( ...
                     Session = session, ...

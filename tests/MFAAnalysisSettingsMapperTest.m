@@ -12,6 +12,26 @@ classdef MFAAnalysisSettingsMapperTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function supportsExplicitSerialOptimization(testCase)
+            config = openmebius.domain.batch.BatchConfig.defaultConfig();
+            config.optimizationExecutionMode = 'serial';
+            mapping = openmebius.application.analysis ...
+                .MFAAnalysisSettingsMapper.tryFromBatchConfig(config);
+            testCase.assertTrue(mapping.IsValid);
+            testCase.verifyFalse(mapping.Settings.UseParallel);
+        end
+
+        function rejectsInvalidOptimizationExecutionMode(testCase)
+            config = openmebius.domain.batch.BatchConfig.defaultConfig();
+            config.optimizationExecutionMode = 'invalid';
+            testCase.verifyError(@() openmebius.domain.batch.BatchConfig.normalize(config), ...
+                'OpenMebius2:BatchConfig:InvalidOptimizationExecutionMode');
+            mapping = openmebius.application.analysis ...
+                .MFAAnalysisSettingsMapper.tryFromBatchConfig(config);
+            testCase.verifyFalse(mapping.IsValid);
+            testCase.verifyEqual(mapping.FailureStage, "input");
+        end
+
         function mapsSteadyStateAnalysisSettings(testCase)
 
             mapping = openmebius.application.analysis ...

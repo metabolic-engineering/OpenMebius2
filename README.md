@@ -44,6 +44,17 @@ To get started with OpenMebius2, please download the latest release from the [Re
    ```
 
 ## Quick Start Guide
+
+With MATLAB installed, the [interactive CUI](docs/_docs/cui.md) guides project
+creation, data and tracer inputs, steady-state MFA, and replay script export:
+
+```matlab
+addpath("src");
+p = OpenMebius2CUI();
+```
+
+Scripts can also use the [public MATLAB API](docs/_docs/matlab-api.md) directly.
+
 For detailed instructions on how to use OpenMebius2, please refer to the [Online documentation](https://metabolic-engineering.github.io/OpenMebius2/) available in the documentation section.
 Here, you will find step-by-step guides on how to reproduce the figures presented in the published paper.
 
