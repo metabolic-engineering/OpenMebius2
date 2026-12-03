@@ -24,20 +24,20 @@ are not required.
 
 # Repository structure
 
-| Path | Responsibility |
-|---|---|
-| `src/*.mlapp` | App Designer source of record |
-| `src/*_exported.m` | Reviewable App Designer code export |
-| `src/+openmebius/+presentation` | Presenter, view model, child-App context, and UI policy |
-| `src/+openmebius/+application` | Use cases, controllers, sessions, and workflow coordination |
-| `src/+openmebius/+domain` | Validated domain values and aggregates |
-| `src/+openmebius/+mfa` | UI-independent MFA and EMU numerical logic |
+| Path                              | Responsibility                                                         |
+| --------------------------------- | ---------------------------------------------------------------------- |
+| `src/*.mlapp`                     | App Designer source of record                                          |
+| `src/*_exported.m`                | Reviewable App Designer code export                                    |
+| `src/+openmebius/+presentation`   | Presenter, view model, child-App context, and UI policy                |
+| `src/+openmebius/+application`    | Use cases, controllers, sessions, and workflow coordination            |
+| `src/+openmebius/+domain`         | Validated domain values and aggregates                                 |
+| `src/+openmebius/+mfa`            | UI-independent MFA and EMU numerical logic                             |
 | `src/+openmebius/+infrastructure` | Repository, filesystem, HDF5, JSON, logging, and notification adapters |
-| `src/+openmebius/+bootstrap` | Shared application and desktop Composition Roots |
-| `src/+openmebius/+api` | Public noninteractive MATLAB project API |
-| `examples` | Executable public API examples |
-| `tests` | Unit, boundary, characterization, migration, and UI smoke tests |
-| `tools` | Development-only source synchronization utilities |
+| `src/+openmebius/+bootstrap`      | Shared application and desktop Composition Roots                       |
+| `src/+openmebius/+api`            | Public noninteractive MATLAB project API                               |
+| `examples`                        | Executable public API examples                                         |
+| `tests`                           | Unit, boundary, characterization, migration, and UI smoke tests        |
+| `tools`                           | Development-only source synchronization utilities                      |
 
 # Development rules
 
