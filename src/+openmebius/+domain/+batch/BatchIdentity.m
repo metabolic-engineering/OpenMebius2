@@ -17,8 +17,12 @@ classdef BatchIdentity
             existingIds = string(existingIds(:));
 
             while true
-                uuid = lower(erase(string(java.util.UUID.randomUUID()), "-"));
-                id = "bat_" + uuid;
+                % tempname is independent of the analysis random stream and
+                % works without Java in MATLAB Runtime. Hash the unique name
+                % to preserve the existing 32-hex-digit batch ID format.
+                bytes = unicode2native(tempname, 'UTF-8');
+                digest = utils.sha256_uint8(uint8(bytes));
+                id = "bat_" + string(digest(1:32));
 
                 if ~any(existingIds == id)
                     return
