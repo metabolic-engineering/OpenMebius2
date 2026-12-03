@@ -222,7 +222,7 @@ classdef InitialPointGeneratorTest < matlab.unittest.TestCase
 
         end
 
-        function hitAndRunSampleProgressUsesDebugLevel(testCase)
+        function hitAndRunCompletionProgressUsesDebugLevel(testCase)
 
             generator = openmebius.mfa.InitialPointGenerator();
             randomStream = RandStream('mt19937ar', 'Seed', 42);
@@ -248,11 +248,14 @@ classdef InitialPointGeneratorTest < matlab.unittest.TestCase
                 messages.report(level, message));
 
             progressRows = startsWith( ...
-                messages.Messages, "Hit-and-Run: saved ");
+                messages.Messages, "Hit-and-Run: finished. ");
             testCase.verifyFalse(result.IsError, result.ErrorMessage);
-            testCase.verifyTrue(any(progressRows));
+            testCase.verifySize(result.Fluxes, [2, 3]);
+            testCase.verifyNumElements(messages.Messages(progressRows), 1);
+            testCase.verifyTrue(contains( ...
+                messages.Messages(progressRows), "generated=3,"));
             testCase.verifyEqual( ...
-                unique(messages.Levels(progressRows)), "debug");
+                messages.Levels(progressRows), "debug");
 
         end
 

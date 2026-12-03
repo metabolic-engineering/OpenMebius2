@@ -115,11 +115,11 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
             testCase.verifyEqual( ...
                 result.ErrorMessage, ...
                 "Initial point generation produced no candidates.");
-            testCase.verifyEqual(generator.GenerationCount, 30);
+            testCase.verifyEqual(generator.GenerationCount, 1000);
 
         end
 
-        function retriesMissingFeasiblePointThirtyTimes(testCase)
+        function retriesMissingFeasiblePointUpToDefaultLimit(testCase)
 
             generator = helpers.InitialPointGeneratorStub( ...
                 zeros(2, 0), ...
@@ -135,7 +135,7 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
                 InitialFluxWorkflowContractTest.createInput());
 
             testCase.verifyTrue(result.IsError);
-            testCase.verifyEqual(generator.GenerationCount, 30);
+            testCase.verifyEqual(generator.GenerationCount, 1000);
             testCase.verifyEqual( ...
                 result.ErrorMessage, ...
                 "Hit-and-Run: no feasible initial point was found.");
@@ -245,11 +245,11 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
             testCase.verifyFalse(result.IsCanceled);
             testCase.verifyEqual(generator.GenerationCount, 2);
             testCase.verifyTrue(contains( ...
-                result.ErrorMessage, "Required: 3, valid: 2"));
+                result.ErrorMessage, "required: 3, valid: 2"));
 
         end
 
-        function limitsUnsuccessfulSamplingToThirtyAttempts(testCase)
+        function limitsUnsuccessfulSamplingToOneThousandAttempts(testCase)
 
             generator = helpers.InitialPointGeneratorStub( ...
                 [5; 1.2], [5; 1.2]);
@@ -264,13 +264,13 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
                 IterationRate = 1);
 
             testCase.verifyTrue(result.IsError);
-            testCase.verifyEqual(generator.GenerationCount, 30);
+            testCase.verifyEqual(generator.GenerationCount, 1000);
             testCase.verifyTrue(contains( ...
-                result.ErrorMessage, "Required: 1, valid: 0"));
+                result.ErrorMessage, "required: 1, valid: 0"));
 
         end
 
-        function rejectsSamplingAttemptLimitAboveThirty(testCase)
+        function rejectsSamplingAttemptLimitAboveOneThousand(testCase)
 
             workflow = openmebius.mfa.InitialFluxWorkflow( ...
                 MDVPredictor = helpers.MDVPredictorStub());
@@ -278,7 +278,7 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
             testCase.verifyError( ...
                 @() workflow.run( ...
                 InitialFluxWorkflowContractTest.createInput(), ...
-                MaxSamplingAttempts = 31), ...
+                MaxSamplingAttempts = 1001), ...
                 "MATLAB:validators:mustBeLessThanOrEqual");
 
         end
@@ -335,7 +335,7 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
 
         end
 
-        function reportsSeedBoundsAndDistributionSummary(testCase)
+        function reportsSeedBoundsAndSamplingProgress(testCase)
 
             generator = helpers.InitialPointGeneratorStub( ...
                 [5, 5; 0.4, 0.6], ...
@@ -363,26 +363,22 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
             boundMessage = messages.Messages(contains( ...
                 messages.Messages, ...
                 "Perturbate efflux:"));
-            distributionMessage = messages.Messages(contains( ...
+            progressMessage = messages.Messages(contains( ...
                 messages.Messages, ...
-                "Initial free-efflux seed distribution:"));
+                "Number of valid flux distributions:"));
             testCase.verifyFalse(result.IsError);
             testCase.verifyNumElements(boundMessage, 1);
             testCase.verifyTrue(contains(boundMessage, "reaction=v2"));
-            testCase.verifyTrue(contains(boundMessage, "mean=0.50"));
-            testCase.verifyTrue(contains(boundMessage, "sd=0.10"));
+            testCase.verifyTrue(contains(boundMessage, "mean=0.5"));
+            testCase.verifyTrue(contains(boundMessage, "sd=0.1"));
             testCase.verifyTrue(contains(boundMessage, "sigma=2"));
             testCase.verifyTrue(contains( ...
-                boundMessage, "samplingBounds=[0.30, 0.70]"));
-            testCase.verifyNumElements(distributionMessage, 1);
+                boundMessage, "samplingBounds=[0.3, 0.7]"));
+            testCase.verifyNumElements(progressMessage, 1);
             testCase.verifyTrue(contains( ...
-                distributionMessage, "count=2"));
-            testCase.verifyTrue(contains( ...
-                distributionMessage, "minimum=0.4"));
-            testCase.verifyTrue(contains( ...
-                distributionMessage, "median=0.5"));
-            testCase.verifyTrue(contains( ...
-                distributionMessage, "maximum=0.6"));
+                progressMessage, "Number of valid flux distributions: 2"));
+            testCase.verifyTrue(contains(progressMessage, "Elapsed time:"));
+            testCase.verifyEqual(sort(result.Fluxes(2, :)), [0.4, 0.6]);
 
         end
 

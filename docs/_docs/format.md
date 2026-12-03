@@ -221,6 +221,11 @@ The current Batch schema is version 2:
 `contentHash` is not shown in the GUI and represents semantic analysis inputs;
 it excludes random state and transient runtime fields.
 
+`optimizationExecutionMode` selects `serial` or `parallel` execution of nonlinear
+optimization starts. Missing values default to `parallel`, preserving existing
+projects. The public MATLAB API supplies `serial` in its default configuration.
+This setting is distinct from `isParallel`, which describes experiment grouping.
+
 `initialFlux.maxTime` is the initial-flux search timeout in seconds. It must
 be a positive finite number and defaults to `600`, including when loading
 older configurations without this field. The General tab exposes it as

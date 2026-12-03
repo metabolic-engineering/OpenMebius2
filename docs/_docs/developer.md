@@ -33,7 +33,9 @@ are not required.
 | `src/+openmebius/+domain` | Validated domain values and aggregates |
 | `src/+openmebius/+mfa` | UI-independent MFA and EMU numerical logic |
 | `src/+openmebius/+infrastructure` | Repository, filesystem, HDF5, JSON, logging, and notification adapters |
-| `src/+openmebius/+bootstrap` | Main application Composition Root |
+| `src/+openmebius/+bootstrap` | Shared application and desktop Composition Roots |
+| `src/+openmebius/+api` | Public noninteractive MATLAB project API |
+| `examples` | Executable public API examples |
 | `tests` | Unit, boundary, characterization, migration, and UI smoke tests |
 | `tools` | Development-only source synchronization utilities |
 
@@ -56,6 +58,12 @@ are not required.
 6. Add a boundary test when introducing a new architectural constraint.
 
 # Verification
+
+The [MATLAB API](matlab-api.md) supports project creation through steady-state
+MFA and result retrieval without opening App Designer.
+The [interactive CUI](cui.md) uses that API to guide inputs, calculation, and
+export of reproducible MATLAB scripts. Start it with `OpenMebius2CUI` after
+adding `src` to the MATLAB path.
 
 Run the pull-request profile first:
 
