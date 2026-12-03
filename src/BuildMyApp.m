@@ -11,6 +11,7 @@ function result = BuildMyApp(options)
         options.NotificationDispatcher = []
     end
 
+    assertDesktopJavaAvailable();
     tStart = tic;
     sourceDirectory = string(fileparts(mfilename("fullpath")));
     repositoryRoot = string(fileparts(sourceDirectory));
@@ -149,6 +150,26 @@ function result = BuildMyApp(options)
         "success", ...
         "Build completed in " + elapsedTime + ".", ...
         Code = "build.completed");
+
+end
+
+function assertDesktopJavaAvailable()
+
+    % R2026b on Windows can throw std:exception (invalid vector subscript)
+    % when the Java-free desktop changes the search path. The compiler also
+    % changes it in getSig, masking this as an invalid application signature.
+    % Check before addpath: batch builds do not encounter this desktop issue.
+    if ispc && strcmp(version("-release"), "2026b") && ...
+            desktop("inuse") && ~usejava("jvm")
+        error( ...
+            "OpenMebius2:Build:DesktopJavaUnavailable", ...
+            "MATLAB R2026b desktop builds on Windows require a configured " + ...
+            "OpenJDK to avoid an internal error during search-path changes. " + ...
+            "Install MATLAB Support for OpenJDK " + ...
+            "(https://www.mathworks.com/matlab-openjdk), or configure a " + ...
+            "supported Java runtime with jenv. Restart MATLAB, verify " + ...
+            "usejava('jvm') returns true, then run BuildMyApp again.");
+    end
 
 end
 

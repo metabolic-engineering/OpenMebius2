@@ -188,8 +188,19 @@ classdef OpenMebius2SourceSyncTest < matlab.unittest.TestCase
 
             [actual, ~, metadata] = ...
                 appdesigner.internal.comparison.getAppData(mlappPath);
-            parser = appdesigner.internal.serialization ...
-                .PlainTextCodeParser(exportedCode);
+            try
+                parser = appdesigner.internal.serialization ...
+                    .PlainTextCodeParser(exportedCode);
+            catch exception
+
+                if ~strcmp(exception.identifier, "MATLAB:minrhs")
+                    rethrow(exception);
+                end
+
+                % R2026b also requires the source path in the constructor.
+                parser = appdesigner.internal.serialization ...
+                    .PlainTextCodeParser(mlappPath, exportedCode);
+            end
             callbackInfo = struct( ...
                 AssignedCallbacks = actual.Callbacks, ...
                 Children = struct.empty);
@@ -276,19 +287,18 @@ classdef OpenMebius2SourceSyncTest < matlab.unittest.TestCase
 
         function code = readDocumentCode(testCase, mlappPath)
 
-            archive = java.util.zip.ZipFile(mlappPath);
-            archiveCleanup = onCleanup(@() archive.close());
-            documentEntry = archive.getEntry("matlab/document.xml");
-            testCase.assertNotEmpty(documentEntry);
-            documentStream = archive.getInputStream(documentEntry);
-            streamCleanup = onCleanup(@() documentStream.close());
-            factory = javax.xml.parsers.DocumentBuilderFactory.newInstance();
-            document = factory.newDocumentBuilder().parse(documentStream);
+            folder = testCase.applyFixture( ...
+                matlab.unittest.fixtures.TemporaryFolderFixture());
+            unzip(mlappPath, folder.Folder);
+            documentPath = fullfile(folder.Folder, "matlab", "document.xml");
+            testCase.assertTrue(isfile(documentPath));
+            parser = matlab.io.xml.dom.Parser();
+            document = parser.parseFile(documentPath);
             textNodes = document.getElementsByTagName("w:t");
-            testCase.assertGreaterThan(textNodes.getLength(), 0);
+            testCase.assertGreaterThan(textNodes.Length, 0);
             code = string(textNodes.item(0).getTextContent());
-            testCase.verifyNotEmpty( ...
-                archive.getEntry("appdesigner/appModel.mat"));
+            testCase.verifyTrue(isfile(fullfile( ...
+                folder.Folder, "appdesigner", "appModel.mat")));
 
         end % readDocumentCode
 
