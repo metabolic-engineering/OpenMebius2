@@ -23,6 +23,32 @@ classdef BatchIdentityTest < matlab.unittest.TestCase
 
         end
 
+        function generatedIdsStayDistinctAcrossRandomSeedResets(testCase)
+
+            originalState = rng;
+            restoreState = onCleanup(@() rng(originalState));
+            ids = strings(100, 1);
+
+            for index = 1:numel(ids)
+                rng(42);
+                ids(index) = openmebius.domain.batch.BatchIdentity.newId( ...
+                    ids(1:index - 1));
+                testCase.verifyMatches(ids(index), "^bat_[0-9a-f]{32}$");
+            end
+
+            testCase.verifyNumElements(unique(ids), numel(ids));
+
+        end
+
+        function generatingIdDoesNotChangeAnalysisRandomStream(testCase)
+
+            before = rng;
+            openmebius.domain.batch.BatchIdentity.newId();
+
+            testCase.verifyEqual(rng, before);
+
+        end
+
         function ignoresLegacyRandomAndRuntimeFields(testCase)
 
             configA = openmebius.domain.batch.BatchConfig.defaultConfig();

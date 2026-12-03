@@ -31,6 +31,7 @@ classdef BatchConfig
             config.inheritedFrom = '';
 
             config.optimizationMethod = 'gradient-only';
+            config.optimizationExecutionMode = 'parallel';
 
             config.fmincon.maxFunctionEvaluations = 1000000;
             config.fmincon.maxIterations = 2000;
@@ -200,6 +201,13 @@ classdef BatchConfig
             BatchConfig.mustBeLogical(config, 'largeScale');
             BatchConfig.mustBeLogical(config, 'suggestNextFlux');
             BatchConfig.mustBeLogical(config, 'isParallel');
+            if isfield(config, 'optimizationExecutionMode')
+                mode = string(config.optimizationExecutionMode);
+                if ~isscalar(mode) || ~ismember(mode, ["serial", "parallel"])
+                    error("OpenMebius2:BatchConfig:InvalidOptimizationExecutionMode", ...
+                        "optimizationExecutionMode must be serial or parallel.");
+                end
+            end
             BatchConfig.mustBeLogical(config, 'deleteResultFile');
             BatchConfig.mustBeLogical(config, 'isSelectMSFragment');
             BatchConfig.mustBeLogical(config, 'isCalcCI');

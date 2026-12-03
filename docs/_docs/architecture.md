@@ -27,10 +27,21 @@ Domain values             MFA / EMU
 Infrastructure repositories and adapters
 ```
 
-The Composition Root in `openmebius.bootstrap.MainAppCompositionRoot` creates
-the concrete repositories, services, controllers, and presenters used by the
-main App. Infrastructure is selected at this outer boundary and supplied to
-application services.
+`openmebius.bootstrap.ApplicationCompositionRoot` creates the shared repositories,
+services, controllers, and session without presentation dependencies.
+`MainAppCompositionRoot` supplies desktop notification routing and adds the
+presenters used by the main App. The public `openmebius.api.ProjectClient` uses
+the shared root directly, with explicit MDV correction and callback settings.
+Infrastructure is selected at these outer boundaries and supplied to application
+services. See [MATLAB API](matlab-api.md) for the noninteractive workflow.
+
+`OpenMebius2CUI` constructs `presentation.cli.ConsoleApplication` and an injectable
+text input/output adapter. The console coordinates only the public API; it does
+not access application sessions or repositories. `ExperimentInputUpdateService`
+validates input edits and restores experiment state after calculation failure.
+`ReplayScriptRepository` snapshots inputs and serializes the public API calls
+needed to create a fresh project and rerun the selected analyses. See
+[Interactive CUI](cui.md) for usage.
 
 # Enforced rules
 

@@ -1052,7 +1052,7 @@ classdef BatchSession < handle
         end % method updateBatchConfigStatus
 
         %% Public operation methods
-        function addBatch(obj, name, exp, description, config)
+        function id = addBatch(obj, name, exp, description, config)
 
             arguments
                 obj

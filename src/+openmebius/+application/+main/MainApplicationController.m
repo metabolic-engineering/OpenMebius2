@@ -123,9 +123,16 @@ classdef MainApplicationController < handle
 
         end
 
-        function outcome = openProject(obj, projectInput)
+        function outcome = openProject(obj, projectInput, options)
 
-            outcome = obj.ProjectController.open(projectInput);
+            arguments
+                obj
+                projectInput (1, 1) string
+                options.AllowEmptyExperiments (1, 1) logical = false
+            end
+
+            outcome = obj.ProjectController.open(projectInput, ...
+                AllowEmptyExperiments = options.AllowEmptyExperiments);
             outcome = obj.commitProjectOutcome(outcome);
 
         end

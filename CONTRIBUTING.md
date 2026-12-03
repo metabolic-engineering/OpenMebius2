@@ -73,6 +73,12 @@ Saturday at 18:00 UTC. It can also be started manually with `domain`,
 integration tests execute on the same operating-system family as the primary
 development environment.
 
+Extended runs install Optimization Toolbox, Statistics and Machine Learning
+Toolbox, and Parallel Computing Toolbox through the setup action's `products`
+input. The numerical profile requires all three, including Parallel Computing
+Toolbox for tests that start worker pools. Install them for local numerical
+test runs as well.
+
 ## App Designer source synchronization
 
 The `.mlapp` file is the application source of record. Keep its code in sync

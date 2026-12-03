@@ -58,7 +58,10 @@ classdef Message
             eventId = strtrim(options.EventId);
 
             if eventId == ""
-                eventId = string(char(java.util.UUID.randomUUID()));
+                % tempname also works without a JVM and leaves the analysis
+                % random stream untouched. Only the opaque name is needed.
+                [~, name] = fileparts(tempname);
+                eventId = string(name);
             end
 
             obj.Text = text;
