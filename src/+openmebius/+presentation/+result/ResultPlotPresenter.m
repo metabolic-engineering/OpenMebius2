@@ -229,7 +229,19 @@ classdef ResultPlotPresenter < handle
             subPlotType = obj.selectedSubPlotType( ...
                 context, defaultSubPlotType);
 
-            if selectionSource == "SubTable"
+            if any(subPlotType == ["sankey-flux", "sankey-carbon"])
+                batchName = batchIDs(selectedResultRow);
+                if any(string(context.SubTableData.Properties.VariableNames) == "Name")
+                    batchName = string(context.SubTableData.Name(selectedResultRow));
+                end
+                [subPlot, notification] = obj.presentSankey( ...
+                    model, result, batchIDs(selectedResultRow), batchName, ...
+                    erase(subPlotType, "sankey-"), options.IsDarkTheme);
+                if ~isempty(context.SelectedMainRows) && ...
+                        obj.isValidRow(context.SelectedMainRows(1), numel(rxnIDs))
+                    highlightReactionIDs = rxnIDs(context.SelectedMainRows(1));
+                end
+            elseif selectionSource == "SubTable"
                 batchName = batchIDs(selectedResultRow);
 
                 if any(string( ...
@@ -308,6 +320,49 @@ classdef ResultPlotPresenter < handle
                 SubPlot = subPlot, ...
                 Notification = notification);
 
+        end
+
+        function [plotData, notification] = presentSankey(obj, model, result, batchID, batchName, basis, isDark)
+            notification = [];
+            plotData = struct('Kind', "exchange-sankey", 'Title', "Exchange flows: " + batchName, ...
+                'Caption', "Flux: mmol gDCW^-1 h^-1; biomass: h^-1 (mixed units)", ...
+                'IsDarkTheme', isDark, 'Values', zeros(0, 1), 'EmptyMessage', "");
+            if basis == "carbon"
+                plotData.Caption = "Carbon: mmol C gDCW^-1 h^-1 (current model composition)";
+            end
+            try
+                % Always use absolute best-fit values, independent of the
+                % table's relative display setting or rounded cell strings.
+                fluxTable = result.getFluxOverView(batchID);
+                metabolites = table(); biomass = table();
+                if basis == "carbon" && ~isempty(fluxTable)
+                    if obj.isInvalidHandle(model)
+                        error('OpenMebius2:Sankey:MissingModel', 'Load the model to convert flows to carbon.');
+                    end
+                    modelTable = model.getModelTable();
+                    ids = string(fluxTable.Properties.RowNames);
+                    reactionRows = ids ~= "biomass";
+                    [found, rows] = ismember(ids(reactionRows), string(modelTable.Properties.RowNames));
+                    if ~all(found) || ~isequal(strtrim(string(fluxTable.Reaction(reactionRows))), ...
+                            strtrim(string(modelTable.Reaction(rows))))
+                        error('OpenMebius2:Sankey:ModelMismatch', ...
+                            'The loaded model reactions differ from this result; carbon conversion is unavailable.');
+                    end
+                    metabolites = model.getMetaboliteTable();
+                    biomass = model.getBiomassTable();
+                end
+                flows = openmebius.application.result.ResultSankeyBuilder.build( ...
+                    fluxTable, Basis = basis, Metabolites = metabolites, Biomass = biomass);
+                for name = string(fieldnames(flows))'
+                    plotData.(name) = flows.(name);
+                end
+            catch exception
+                if ~startsWith(string(exception.identifier), "OpenMebius2:Sankey:")
+                    rethrow(exception)
+                end
+                plotData.EmptyMessage = string(exception.message);
+                notification = openmebius.presentation.notification.Notification.warning(exception.message);
+            end
         end
 
         function [plotData, notification] = ...

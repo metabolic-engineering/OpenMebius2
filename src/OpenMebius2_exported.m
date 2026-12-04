@@ -1207,6 +1207,10 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 case "optimization-exitflag-pie"
                     app.renderOptimizationExitFlagPie(subPlot);
 
+                case "exchange-sankey"
+                    openmebius.presentation.result.ResultPlotRenderer.sankey( ...
+                        app.SubUIAxes, subPlot);
+
                 otherwise
                     app.resetResultAxes(app.SubUIAxes);
             end
@@ -4146,6 +4150,11 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             elseif selectionSource == "MainTable" && mode == "Overview"
                 labels = ["Grid / MCMC"; "Exitflag"];
                 values = ["confidence-interval"; "exitflag-pie"];
+            end
+
+            if mode == "Overview" && ~isempty(values)
+                labels = [labels; "Sankey (Flux)"; "Sankey (Carbon)"];
+                values = [values; "sankey-flux"; "sankey-carbon"];
             end
 
             previousValue = ...
