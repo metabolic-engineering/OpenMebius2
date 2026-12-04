@@ -14,6 +14,46 @@ classdef ResultPlotPresenterTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function presentsSankeyForBatchAndReactionSelection(testCase)
+            presenter = openmebius.presentation.result.ResultPlotPresenter();
+            result = helpers.ResultPlotWorkspaceStub();
+            result.FluxOverviewData = table(["Subs_Glc --> A"; ""], [2; 0.5], ...
+                'VariableNames', {'Reaction', 'Flux'}, 'RowNames', {'R1', 'biomass'});
+            context = testCase.context(); context.SubPlotType = "sankey-flux";
+            % The main table may contain relative or rounded values. The
+            % Sankey diagram always uses the result's absolute best fit.
+            context.MainTableData.Flux = [100; 25];
+            for source = ["MainTable", "SubTable"]
+                context.SelectionSource = source;
+                viewModel = presenter.present(testCase.model(), result, context);
+                testCase.verifyEqual(viewModel.SubPlot.Kind, "exchange-sankey");
+                testCase.verifyEqual(viewModel.SubPlot.Values, [2; 0.5]);
+                testCase.verifyEqual(result.BatchID, "batch-1");
+                testCase.verifyFalse(result.OptimizationCalled || result.Called);
+            end
+        end
+
+        function presentsCarbonSankeyAndRejectsMismatchedModel(testCase)
+            presenter = openmebius.presentation.result.ResultPlotPresenter();
+            result = helpers.ResultPlotWorkspaceStub();
+            result.FluxOverviewData = table(["Subs_Glc --> A"; ""], [2; 0.5], ...
+                'VariableNames', {'Reaction', 'Flux'}, 'RowNames', {'R1', 'biomass'});
+            model = testCase.model();
+            model.ModelTable = result.FluxOverviewData(1, 'Reaction');
+            model.MetaboliteTable = table(["Subs_Glc"; "A"], {6; 6}, ...
+                'VariableNames', {'Metabolite', 'Carbon'});
+            model.BiomassTable = table("A", 3, 'VariableNames', {'Precursor', 'Biomass'});
+            context = testCase.context(); context.SubPlotType = "sankey-carbon";
+            viewModel = presenter.present(model, result, context);
+            testCase.verifyEqual(viewModel.SubPlot.Values, [12; 9]);
+            testCase.verifyEmpty(viewModel.Notification);
+            model.ModelTable.Reaction(1) = "Subs_Ace --> A";
+            viewModel = presenter.present(model, result, context);
+            testCase.verifyEmpty(viewModel.SubPlot.Values);
+            testCase.verifyNotEmpty(viewModel.SubPlot.EmptyMessage);
+            testCase.verifyEqual(viewModel.Notification.Level, "warning");
+        end
+
         function presentsPathwayWithoutFluxSelection(testCase)
 
             presenter = openmebius.presentation.result ...

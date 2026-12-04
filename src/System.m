@@ -14,7 +14,7 @@ classdef System < handle
             % GETCURRENTVERSION Returns the version of this application build.
             % Update this value when creating a new release tag.
 
-            version = "3.7.0";
+            version = "3.8.0";
 
         end % function version = getCurrentVersion()
 

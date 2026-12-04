@@ -3,6 +3,8 @@ classdef ResultPlotWorkspaceStub < handle
     properties
         ConfidenceIntervalData = []
         OptimizationStateData = []
+        FluxOverviewData table = table()
+        FluxOverviewCalled (1, 1) logical = false
         Called (1, 1) logical = false
         OptimizationCalled (1, 1) logical = false
         IncludeExitFlags (1, 1) logical = true
@@ -11,6 +13,12 @@ classdef ResultPlotWorkspaceStub < handle
     end
 
     methods
+
+        function data = getFluxOverView(obj, batchID)
+            obj.FluxOverviewCalled = true;
+            obj.BatchID = batchID;
+            data = obj.FluxOverviewData;
+        end
 
         function data = getCIReaction(obj, batchID, reactionID)
 
