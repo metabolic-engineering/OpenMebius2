@@ -46,7 +46,7 @@ classdef ConsoleApplicationTest < matlab.unittest.TestCase
                 OutputFcn=@(text) transcript.write(text));
             testCase.verifyFalse(transcript.Exhausted,join(transcript.Output,newline));
             testCase.verifyEqual(transcript.Position,numel(transcript.Answers));
-            testCase.verifyFalse(any(startsWith(transcript.Output,"エラー")),join(transcript.Output,newline));
+            testCase.verifyFalse(any(startsWith(transcript.Output,"Error")),join(transcript.Output,newline));
             testCase.verifyEqual(p.getExperimentTables(),before);
             batches = p.getBatches();
             testCase.verifyEqual(batches.id,id);

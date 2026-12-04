@@ -11,7 +11,7 @@ classdef InputPrompterTest < matlab.unittest.TestCase
             io = transcript.prompter();
             testCase.verifyEqual(io.number("count", 1, Min=1, Integer=true), 3);
             testCase.verifyEqual(transcript.Position, 8);
-            testCase.verifyTrue(any(contains(transcript.Output,"式は実行されません")));
+            testCase.verifyTrue(any(contains(transcript.Output,"Expressions are not evaluated")));
         end
         function defaultsAndDistinctSelections(testCase)
             transcript = fixtures.ConsoleTranscript(["","1,1","5","1i","2,1","all"]);

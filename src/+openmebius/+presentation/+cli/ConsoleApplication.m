@@ -16,7 +16,7 @@ classdef ConsoleApplication < handle
         end
 
         function project = run(obj, directory)
-            obj.IO.write("OpenMebius2 対話式CUI — ? でヘルプ、:back で入力取消、:quit で保存終了");
+            obj.IO.write("OpenMebius2 interactive CUI — ? for help, :back to cancel input, :quit to save and exit");
             finished = false;
             while ~finished
                 try
@@ -29,15 +29,15 @@ classdef ConsoleApplication < handle
                         finished = obj.start();
                     else
                         info = obj.Project.getProjectInfo();
-                        obj.IO.write(newline + "プロジェクト: " + info.Name);
-                        obj.IO.write("手順: 1 取込 → 2〜4 入力確認 → 5 MDV → 6 条件 → 7 実行 → 8 結果。9 でスクリプト出力。");
-                        action = obj.IO.choose("操作を選択してください", [ ...
-                            "実験データの取込"; "実験情報（増殖速度・OD）"; ...
-                            "基質の取り込み速度"; "標識定義・トレーサー混合条件"; ...
-                            "MDV計算・確認"; "計算条件の追加・編集"; ...
-                            "計算実行"; "結果確認"; "再実行スクリプト出力"; ...
-                            "現在の入力・バッチ一覧"], ...
-                            Default = obj.NextAction, ZeroLabel = "保存して終了");
+                        obj.IO.write(newline + "Project: " + info.Name);
+                        obj.IO.write("Workflow: 1 Import → 2-4 Review inputs → 5 MDV → 6 Settings → 7 Run → 8 Results. 9 exports a script.");
+                        action = obj.IO.choose("Select an action", [ ...
+                            "Import experimental data"; "Experiment information (growth rate, OD)"; ...
+                            "Substrate uptake rates"; "Label definitions and tracer mixtures"; ...
+                            "Calculate and review MDVs"; "Add or edit calculation settings"; ...
+                            "Run calculations"; "View results"; "Export replay script"; ...
+                            "Show current inputs and batches"], ...
+                            Default = obj.NextAction, ZeroLabel = "Save and exit");
                         switch action
                             case 0
                                 finished = true;
@@ -68,15 +68,15 @@ classdef ConsoleApplication < handle
                         case "OpenMebius2:CUI:Quit"
                             finished = true;
                         case "OpenMebius2:CUI:Back"
-                            obj.IO.write("入力を取り消しました。");
+                            obj.IO.write("Input canceled.");
                         otherwise
-                            obj.IO.write("エラー [" + string(exception.identifier) + "]: " + string(exception.message));
+                            obj.IO.write("Error [" + string(exception.identifier) + "]: " + string(exception.message));
                     end
                 end
             end
             if ~isempty(obj.Project)
                 obj.Project.save();
-                obj.IO.write("保存しました: " + obj.Project.Paths.RootDirectory);
+                obj.IO.write("Saved: " + obj.Project.Paths.RootDirectory);
             end
             project = obj.Project;
         end
@@ -84,10 +84,10 @@ classdef ConsoleApplication < handle
 
     methods (Access = private)
         function done = start(obj)
-            action = obj.IO.choose("プロジェクト", ["新規作成"; "既存プロジェクトを開く"], ZeroLabel = "終了");
+            action = obj.IO.choose("Project", ["Create new project"; "Open existing project"], ZeroLabel = "Exit");
             done = action == 0;
             if action == 2
-                obj.open(obj.IO.path("プロジェクトのパス", ""));
+                obj.open(obj.IO.path("Project path", ""));
             elseif action == 1
                 folders = dir(obj.TemplateRoot);
                 folders = folders([folders.isdir] & ~startsWith(string({folders.name}), '.'));
@@ -97,24 +97,24 @@ classdef ConsoleApplication < handle
                 for i = 1:numel(paths)
                     [~, labels(i)] = fileparts(paths(i));
                 end
-                selected = obj.IO.choose("モデルテンプレート", [labels(:); "パスを直接入力"]);
+                selected = obj.IO.choose("Model template", [labels(:); "Enter a path directly"]);
                 obj.requireSelection(selected);
                 if selected <= numel(paths)
                     template = paths(selected);
                 else
-                    template = obj.IO.path("モデルテンプレートのディレクトリ", "");
+                    template = obj.IO.path("Model template directory", "");
                 end
-                directory = obj.IO.path("新規プロジェクトの保存先（親フォルダーは既存）", "");
+                directory = obj.IO.path("New project directory (parent folder must exist)", "");
                 [~, defaultName] = fileparts(directory);
-                name = obj.IO.text("プロジェクト名", defaultName);
-                author = obj.IO.text("作成者", "", "空欄でも構いません。", Required = false);
-                organism = obj.IO.text("生物種", "", "空欄でも構いません。", Required = false);
+                name = obj.IO.text("Project name", defaultName);
+                author = obj.IO.text("Author", "", "May be left blank.", Required = false);
+                organism = obj.IO.text("Organism", "", "May be left blank.", Required = false);
                 method = obj.correctionMethod();
                 obj.Project = openmebius.api.ProjectClient.create(directory, ...
                     TemplateDirectory = template, Name = name, Author = author, ...
                     Organism = organism, MDVCorrectionMethod = method, ...
                     MessageReporter = @(message) obj.message(message));
-                obj.IO.write("作成しました。次に実験ワークブックを取り込んでください。");
+                obj.IO.write("Project created. Next, import the experiment workbooks.");
             end
         end
 
@@ -131,35 +131,35 @@ classdef ConsoleApplication < handle
 
         function method = correctionMethod(obj)
             methods = ["skew"; "matrix"; "least-squares"; "least-squares-with-fraction"];
-            selected = obj.IO.choose("MDV自然同位体補正法（このセッションと再実行スクリプトで使用）", methods);
+            selected = obj.IO.choose("MDV natural isotope correction method (used in this session and in replay scripts)", methods);
             obj.requireSelection(selected);
             method = methods(selected);
         end
 
         function importData(obj)
-            path = obj.IO.path("実験XLSXファイルまたはディレクトリ", "");
+            path = obj.IO.path("Experiment XLSX file or directory", "");
             if isfolder(path)
                 files = dir(fullfile(path, '*.xlsx'));
                 files = files(~startsWith(string({files.name}), '~$'));
                 if isempty(files)
-                    error("OpenMebius2:CUI:NoWorkbooks", "XLSXファイルがありません。");
+                    error("OpenMebius2:CUI:NoWorkbooks", "No XLSX files found.");
                 end
-                positions = obj.IO.select("取り込む実験", string({files.name}));
+                positions = obj.IO.select("Experiments to import", string({files.name}));
                 paths = string(fullfile({files(positions).folder}, {files(positions).name}));
             else
                 paths = path;
             end
             report = obj.Project.importExperiments(paths);
-            obj.IO.write("取込: " + numel(report.ImportedFiles) + " 件 / 既存のためスキップ: " + numel(report.SkippedFiles) + " 件");
+            obj.IO.write("Imported: " + numel(report.ImportedFiles) + " / Skipped (already exists): " + numel(report.SkippedFiles));
             obj.NextAction = 2;
         end
 
         function name = experiment(obj)
             names = obj.Project.getExperimentNames();
             if isempty(names)
-                error("OpenMebius2:CUI:NoExperiments", "先に実験データを取り込んでください。");
+                error("OpenMebius2:CUI:NoExperiments", "Import experimental data first.");
             end
-            selected = obj.IO.choose("実験を選択", names);
+            selected = obj.IO.choose("Select an experiment", names);
             obj.requireSelection(selected);
             name = names(selected);
         end
@@ -169,12 +169,12 @@ classdef ConsoleApplication < handle
             tables = obj.Project.getExperimentTables();
             info = tables.Information(name,:);
             obj.IO.write(info);
-            mu = obj.IO.number("増殖速度 mu (h^-1、正数)", info.mu, Min = 0, StrictMin = true);
-            odi = obj.IO.number("初期OD ODi (0以上)", info.ODi, Min = 0);
-            odf = obj.IO.number("最終OD ODf (ODiより大きい値)", info.ODf, Min = odi, StrictMin = true);
-            if obj.IO.confirm("実験情報を保存してMDVを再計算しますか", true)
+            mu = obj.IO.number("Growth rate mu (h^-1, positive)", info.mu, Min = 0, StrictMin = true);
+            odi = obj.IO.number("Initial OD ODi (>= 0)", info.ODi, Min = 0);
+            odf = obj.IO.number("Final OD ODf (> ODi)", info.ODf, Min = odi, StrictMin = true);
+            if obj.IO.confirm("Save the experiment information and recalculate MDVs?", true)
                 obj.Project.setExperimentInfo(name, Mu = mu, ODi = odi, ODf = odf);
-                obj.IO.write("実験情報と再計算したMDVを保存しました。");
+                obj.IO.write("Saved the experiment information and recalculated MDVs.");
                 obj.NextAction = 3;
             end
         end
@@ -184,18 +184,18 @@ classdef ConsoleApplication < handle
             tables = obj.Project.getExperimentTables();
             obj.IO.write(tables.Uptake(name,:));
             names = string(tables.Uptake.Properties.VariableNames);
-            selected = obj.IO.choose("基質・交換代謝物を選択", names);
+            selected = obj.IO.choose("Select a substrate or exchange metabolite", names);
             obj.requireSelection(selected);
-            value = obj.IO.number("取り込み速度（モデルと同じ符号・単位、通常 mmol/gDCW/h）", ...
+            value = obj.IO.number("Uptake rate (same sign and unit as the model, usually mmol/gDCW/h)", ...
                 tables.Uptake{name, names(selected)});
-            if obj.IO.confirm("取り込み速度を保存しますか", true)
+            if obj.IO.confirm("Save the uptake rate?", true)
                 obj.Project.setUptake(name, names(selected), value);
                 obj.NextAction = 4;
             end
         end
 
         function editLabeling(obj)
-            selected = obj.IO.choose("標識条件", ["実験ごとのトレーサー混合比"; "標識定義・純度の追加／更新"]);
+            selected = obj.IO.choose("Labeling", ["Tracer mixture per experiment"; "Add or update label definitions and purity"]);
             obj.requireSelection(selected);
             if selected == 2
                 obj.defineLabel();
@@ -205,13 +205,13 @@ classdef ConsoleApplication < handle
             tables = obj.Project.getExperimentTables();
             obj.IO.write(tables.Tracer(name,:));
             substrates = string(tables.Tracer.Properties.VariableNames);
-            selected = obj.IO.choose("標識基質を選択", substrates);
+            selected = obj.IO.choose("Select a labeled substrate", substrates);
             obj.requireSelection(selected);
             substrate = substrates(selected);
             definitions = obj.Project.getLabelDefinitions(substrate);
             labels = unique(definitions.Name, 'stable');
             if isempty(labels)
-                error("OpenMebius2:CUI:NoLabels", "対応する標識定義を先に追加してください。");
+                error("OpenMebius2:CUI:NoLabels", "Add a matching label definition first.");
             end
             current = split(string(tables.Tracer{name, substrate}), ';');
             current = split(current, '~', 2);
@@ -220,14 +220,14 @@ classdef ConsoleApplication < handle
             if all(known)
                 defaults = join(string(previous(:).'), ',');
             end
-            selected = obj.IO.select("原子数が一致するトレーサー", labels, defaults);
+            selected = obj.IO.select("Tracers with a matching atom count", labels, defaults);
             ratios = ones(numel(selected),1)/numel(selected);
             if all(known) && isequal(selected(:), previous(:)) && size(current,2) == 2
                 ratios = str2double(current(:,2));
             end
             ratios = obj.IO.ratios(numel(selected), ratios);
             obj.IO.write(table(labels(selected), ratios(:), VariableNames = ["Tracer","Ratio"]));
-            if obj.IO.confirm("混合条件を保存しますか", true)
+            if obj.IO.confirm("Save the tracer mixture?", true)
                 obj.Project.setTracer(name, substrate, labels(selected), ratios);
                 obj.NextAction = 5;
             end
@@ -236,7 +236,7 @@ classdef ConsoleApplication < handle
         function defineLabel(obj)
             definitions = obj.Project.getLabelDefinitions();
             obj.IO.write(definitions);
-            name = obj.IO.text("トレーサー名（同名は更新）", "");
+            name = obj.IO.text("Tracer name (an existing name is updated)", "");
             found = find(definitions.Name == name, 1);
             count = 6; patterns = "#100000,#000000"; ratios = [0.99;0.01];
             if ~isempty(found)
@@ -244,22 +244,22 @@ classdef ConsoleApplication < handle
                 patterns = join(definitions.Patterns{found}, ',');
                 ratios = definitions.Ratios{found};
             end
-            count = obj.IO.number("標識原子数", count, Min = 1, Integer = true);
-            patterns = strip(split(obj.IO.text("標識パターン（# と0/1、カンマ区切り）", ...
-                patterns, "例: 炭素6個の[1]Glcなら #100000,#000000"), ','));
+            count = obj.IO.number("Number of labeled atoms", count, Min = 1, Integer = true);
+            patterns = strip(split(obj.IO.text("Labeling patterns (# followed by 0/1, comma-separated)", ...
+                patterns, "Example: for [1]Glc with 6 carbons, #100000,#000000"), ','));
             if numel(ratios) ~= numel(patterns)
                 ratios = ones(numel(patterns),1)/numel(patterns);
             end
             ratios = obj.IO.ratios(numel(patterns), ratios);
-            if obj.IO.confirm("標識定義を保存しますか", true)
+            if obj.IO.confirm("Save the label definition?", true)
                 obj.Project.setLabelDefinition(name, count, patterns, ratios);
-                obj.IO.write("定義を保存しました。混合条件からこのトレーサーを選択できます。");
+                obj.IO.write("Definition saved. You can now select this tracer in tracer mixtures.");
             end
         end
 
         function calculateMDV(obj)
             report = obj.Project.calculateMDV();
-            obj.IO.write("MDV計算・保存が完了しました。補正法: " + report.CorrectionMethod);
+            obj.IO.write("MDVs calculated and saved. Correction method: " + report.CorrectionMethod);
             for warning = report.Warnings(:).'
                 obj.IO.write(warning);
             end
@@ -271,12 +271,12 @@ classdef ConsoleApplication < handle
         function configureBatch(obj)
             names = obj.Project.getExperimentNames();
             if isempty(names)
-                error("OpenMebius2:CUI:NoExperiments", "先に実験を取り込んでください。");
+                error("OpenMebius2:CUI:NoExperiments", "Import experiments first.");
             end
             batches = obj.Project.getBatches();
             choice = 1;
             if ~isempty(batches)
-                choice = obj.IO.choose("計算条件", ["新規バッチ"; batches.name + " [" + string({batches.config.status}).' + "]"]);
+                choice = obj.IO.choose("Calculation settings", ["New batch"; batches.name + " [" + string({batches.config.status}).' + "]"]);
                 obj.requireSelection(choice);
             end
             config = obj.Project.defaultBatchConfig();
@@ -294,33 +294,33 @@ classdef ConsoleApplication < handle
                     editID = batches.id(row);
                 else
                     name = name + " repeat";
-                    obj.IO.write("計算済みの結果を保管し、新しいバッチとして追加します。");
+                    obj.IO.write("Existing results are kept; this will be added as a new batch.");
                 end
             end
-            name = obj.IO.text("バッチ名", name);
-            description = obj.IO.text("説明", description, "任意の説明です。", Required = false);
-            selection = obj.IO.select("使用する実験（複数選択は同時フィット）", names, defaultSelection);
-            config.iteration = obj.IO.number("最適化の初期点数", config.iteration, Min = 1, Integer = true);
-            config.initialFlux.maxTime = obj.IO.number("初期点探索のタイムアウト (秒)", config.initialFlux.maxTime, Min = 0, StrictMin = true);
+            name = obj.IO.text("Batch name", name);
+            description = obj.IO.text("Description", description, "Optional description.", Required = false);
+            selection = obj.IO.select("Experiments to use (multiple selections are fitted simultaneously)", names, defaultSelection);
+            config.iteration = obj.IO.number("Number of optimization initial points", config.iteration, Min = 1, Integer = true);
+            config.initialFlux.maxTime = obj.IO.number("Initial point search timeout (s)", config.initialFlux.maxTime, Min = 0, StrictMin = true);
             modes = ["serial"; "parallel"];
-            selected = obj.IO.choose("最適化の実行方式（parallel は Parallel Computing Toolbox が必要）", ...
+            selected = obj.IO.choose("Optimization execution mode (parallel requires Parallel Computing Toolbox)", ...
                 modes, Default = find(modes == string(config.optimizationExecutionMode), 1));
             obj.requireSelection(selected);
             config.optimizationExecutionMode = char(modes(selected));
             if selected == 2
-                config.CIConf.grid.workerCount = obj.IO.number("最大ワーカー数", ...
+                config.CIConf.grid.workerCount = obj.IO.number("Maximum number of workers", ...
                     config.CIConf.grid.workerCount, Min = 1, Integer = true);
             end
-            config.fluxLB = obj.IO.number("フラックス下限（FVA）", config.fluxLB);
-            config.fluxUB = obj.IO.number("フラックス上限（FVA）", config.fluxUB, Min = config.fluxLB, StrictMin = true);
-            config.fmincon.enforceFluxBounds = obj.IO.confirm("最適化でもフラックス上下限を強制しますか", logical(config.fmincon.enforceFluxBounds));
+            config.fluxLB = obj.IO.number("Flux lower bound (FVA)", config.fluxLB);
+            config.fluxUB = obj.IO.number("Flux upper bound (FVA)", config.fluxUB, Min = config.fluxLB, StrictMin = true);
+            config.fmincon.enforceFluxBounds = obj.IO.confirm("Also enforce flux bounds during optimization?", logical(config.fmincon.enforceFluxBounds));
             config.fmincon.finiteDifferenceStepSizeSearch.enabled = ...
-                obj.IO.confirm("有限差分ステップ幅の探索を行いますか", logical(config.fmincon.finiteDifferenceStepSizeSearch.enabled));
+                obj.IO.confirm("Search for the finite-difference step size?", logical(config.fmincon.finiteDifferenceStepSizeSearch.enabled));
             config = obj.confidenceSettings(config);
-            seed = obj.IO.number("実行全体の乱数シード", obj.Seed, Min = 0, Max = 2^32-1, Integer = true);
-            obj.IO.write("バッチ: " + name + " / 実験: " + join(names(selection), ', ') + ...
-                " / 初期点: " + config.iteration + " / " + string(config.optimizationExecutionMode) + " / seed: " + seed);
-            if obj.IO.confirm("この計算条件を保存しますか", true)
+            seed = obj.IO.number("Random seed for the whole run", obj.Seed, Min = 0, Max = 2^32-1, Integer = true);
+            obj.IO.write("Batch: " + name + " / Experiments: " + join(names(selection), ', ') + ...
+                " / Initial points: " + config.iteration + " / " + string(config.optimizationExecutionMode) + " / seed: " + seed);
+            if obj.IO.confirm("Save these calculation settings?", true)
                 if editID == ""
                     obj.Project.addBatch(name, Experiments = names(selection), Config = config, Description = description);
                 else
@@ -336,32 +336,32 @@ classdef ConsoleApplication < handle
             if config.isCalcCI
                 defaultChoice = 2 + (string(config.CIConf.algorithm) == "Grid search");
             end
-            selected = obj.IO.choose("信頼区間", ["計算しない"; "Monte Carlo（並列実行）"; "Grid search"], Default = defaultChoice);
+            selected = obj.IO.choose("Confidence intervals", ["Do not calculate"; "Monte Carlo (parallel)"; "Grid search"], Default = defaultChoice);
             obj.requireSelection(selected);
             config.isCalcCI = selected ~= 1;
             if selected == 2
                 config.CIConf.algorithm = 'Monte Carlo';
-                config.CIConf.MC.iteration = obj.IO.number("Monte Carlo試行数", config.CIConf.MC.iteration, Min = 1, Integer = true);
+                config.CIConf.MC.iteration = obj.IO.number("Number of Monte Carlo trials", config.CIConf.MC.iteration, Min = 1, Integer = true);
             elseif selected == 3
                 config.CIConf.algorithm = 'Grid search';
                 modes = ["serial"; "parallel"];
-                mode = obj.IO.choose("Grid searchの実行方式", modes, ...
+                mode = obj.IO.choose("Grid search execution mode", modes, ...
                     Default = find(modes == string(config.CIConf.grid.executionMode), 1));
                 obj.requireSelection(mode);
                 config.CIConf.grid.executionMode = char(modes(mode));
                 if mode == 2
-                    config.CIConf.grid.workerCount = obj.IO.number("最大ワーカー数", ...
+                    config.CIConf.grid.workerCount = obj.IO.number("Maximum number of workers", ...
                         config.CIConf.grid.workerCount, Min = 1, Integer = true);
                 end
                 while true
-                    points = obj.IO.number("グリッド点数（正の偶数）", config.CIConf.grid.points, Min = 2, Integer = true);
+                    points = obj.IO.number("Number of grid points (positive even number)", config.CIConf.grid.points, Min = 2, Integer = true);
                     if mod(points,2) == 0
                         break
                     end
-                    obj.IO.write("偶数を入力してください。");
+                    obj.IO.write("Enter an even number.");
                 end
                 config.CIConf.grid.points = points;
-                config.CIConf.grid.iteration = obj.IO.number("各点の最適化回数", config.CIConf.grid.iteration, Min = 1, Integer = true);
+                config.CIConf.grid.iteration = obj.IO.number("Optimizations per grid point", config.CIConf.grid.iteration, Min = 1, Integer = true);
             end
         end
 
@@ -374,14 +374,14 @@ classdef ConsoleApplication < handle
                 return
             end
             if isempty(report.ReadyBatchIDs)
-                obj.IO.write("計算待ちのバッチがありません。再計算する場合は計算条件から新規バッチを追加してください。");
+                obj.IO.write("No batches are ready. To recalculate, add a new batch in the calculation settings.");
                 obj.NextAction = 6;
                 return
             end
-            obj.IO.write("計算待ち: " + numel(report.ReadyBatchIDs) + " 件 / seed: " + obj.Seed);
-            if obj.IO.confirm("計算を開始しますか", false)
+            obj.IO.write("Ready batches: " + numel(report.ReadyBatchIDs) + " / seed: " + obj.Seed);
+            if obj.IO.confirm("Start the calculation?", false)
                 obj.Project.run(Seed = obj.Seed, ProgressReporter = @(progress) obj.progress(progress));
-                obj.IO.write("計算が完了しました。");
+                obj.IO.write("Calculation finished.");
                 obj.NextAction = 8;
             end
         end
@@ -389,7 +389,7 @@ classdef ConsoleApplication < handle
         function results(obj)
             ids = obj.Project.getResultIDs();
             if isempty(ids)
-                obj.IO.write("保存された結果はありません。");
+                obj.IO.write("No saved results.");
                 return
             end
             batches = obj.Project.getBatches();
@@ -400,15 +400,15 @@ classdef ConsoleApplication < handle
                     labels(i) = batches.name(row) + " / " + ids(i);
                 end
             end
-            selected = obj.IO.choose("結果を選択（保存時の条件による結果）", labels);
+            selected = obj.IO.choose("Select a result (computed with the settings saved at the time)", labels);
             obj.requireSelection(selected);
             data = obj.Project.getResult(ids(selected));
             obj.IO.write(compose('RSS = %.8g / chi-square threshold = %.8g', data.RSS, data.threshold));
             obj.IO.write(obj.Project.getFluxTable(ids(selected)));
             fit = obj.Project.getFitTable(ids(selected));
-            obj.IO.write("MDV比較（先頭20行）");
+            obj.IO.write("MDV comparison (first 20 rows)");
             obj.IO.write(fit(1:min(20,height(fit)),:));
-            if height(fit) > 20 && obj.IO.confirm("MDV比較表を全行表示しますか", false)
+            if height(fit) > 20 && obj.IO.confirm("Show all rows of the MDV comparison table?", false)
                 obj.IO.write(fit);
             end
             obj.NextAction = 9;
@@ -417,16 +417,16 @@ classdef ConsoleApplication < handle
         function exportScript(obj)
             batches = obj.Project.getBatches();
             if isempty(batches)
-                error("OpenMebius2:CUI:NoBatches", "先に計算条件を設定してください。");
+                error("OpenMebius2:CUI:NoBatches", "Configure calculation settings first.");
             end
-            selected = obj.IO.select("現在の入力で再実行するバッチ（計算済みも新規計算）", batches.name);
-            file = obj.IO.path("出力するMATLABスクリプト (.m)", ...
+            selected = obj.IO.select("Batches to replay with the current inputs (finished batches are recalculated too)", batches.name);
+            file = obj.IO.path("Output MATLAB script (.m)", ...
                 fullfile(obj.Project.Paths.RootDirectory, 'replay_analysis.m'));
-            seed = obj.IO.number("再実行の乱数シード", obj.Seed, Min = 0, Max = 2^32-1, Integer = true);
+            seed = obj.IO.number("Random seed for the replay", obj.Seed, Min = 0, Max = 2^32-1, Integer = true);
             artifact = obj.Project.exportScript(file, BatchIDs = batches.id(selected), Seed = seed);
-            obj.IO.write("スクリプト: " + artifact.ScriptFile);
-            obj.IO.write("入力スナップショット: " + artifact.InputDirectory);
-            obj.IO.write("両方を一緒に保管してください。スクリプトを実行するたびに新しいプロジェクトを作成します。");
+            obj.IO.write("Script: " + artifact.ScriptFile);
+            obj.IO.write("Input snapshot: " + artifact.InputDirectory);
+            obj.IO.write("Keep both together. Each run of the script creates a new project.");
             obj.Seed = seed;
             obj.NextAction = 0;
         end
