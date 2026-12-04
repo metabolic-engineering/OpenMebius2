@@ -40,13 +40,13 @@ classdef InputPrompter
                 elseif value == ":back"
                     error("OpenMebius2:CUI:Back", "Form canceled.");
                 elseif value == "?"
-                    obj.write(help + newline + "Enter: 既定値 / :back: メニューへ / :quit: 保存して終了");
+                    obj.write(help + newline + "Enter: default / :back: return to menu / :quit: save and exit");
                     continue
                 elseif value == ""
                     value = default;
                 end
                 if options.Required && value == ""
-                    obj.write("値を入力してください。");
+                    obj.write("Please enter a value.");
                 else
                     return
                 end
@@ -69,7 +69,7 @@ classdef InputPrompter
             end
             while true
                 value = str2double(obj.text(title, defaultText, ...
-                    "有限の数値を入力してください。式は実行されません。範囲: " + ...
+                    "Enter a finite number. Expressions are not evaluated. Range: " + ...
                     options.Min + " .. " + options.Max));
                 if isscalar(value) && isreal(value) && isfinite(value) && ...
                         value >= options.Min && value <= options.Max && ...
@@ -77,7 +77,7 @@ classdef InputPrompter
                         (~options.Integer || value == fix(value))
                     return
                 end
-                obj.write("入力が不正です。指定範囲の数値を入力してください。");
+                obj.write("Invalid input. Enter a number within the allowed range.");
             end
         end
 
@@ -87,14 +87,14 @@ classdef InputPrompter
                 title (1,1) string
                 labels string
                 options.Default (1,1) double = 1
-                options.ZeroLabel (1,1) string = "戻る"
+                options.ZeroLabel (1,1) string = "Back"
             end
             obj.write(title);
             for i = 1:numel(labels)
                 obj.write(string(i) + ") " + labels(i));
             end
             obj.write("0) " + options.ZeroLabel);
-            choice = obj.number("選択番号", options.Default, ...
+            choice = obj.number("Selection number", options.Default, ...
                 Min = 0, Max = numel(labels), Integer = true);
         end
 
@@ -110,8 +110,8 @@ classdef InputPrompter
                 obj.write(string(i) + ") " + labels(i));
             end
             while true
-                value = obj.text("番号（カンマ区切り / all）", default, ...
-                    "例: 1,3。all はすべて選択します。");
+                value = obj.text("Numbers (comma-separated / all)", default, ...
+                    "Example: 1,3. all selects everything.");
                 if value == "all"
                     indices = 1:numel(labels);
                 else
@@ -122,15 +122,15 @@ classdef InputPrompter
                         numel(unique(indices)) == numel(indices)
                     return
                 end
-                obj.write("重複のない候補番号を指定してください。");
+                obj.write("Specify candidate numbers without duplicates.");
             end
         end
 
         function ratios = ratios(obj, count, defaults)
             while true
-                text = obj.text("割合（選択順、カンマ区切り、合計1）", ...
+                text = obj.text("Ratios (in selection order, comma-separated, summing to 1)", ...
                     join(compose('%.17g', defaults(:)), ','), ...
-                    "各値は0〜1、合計は1です。自動的な正規化は行いません。");
+                    "Each value is between 0 and 1 and the total is 1. No automatic normalization is applied.");
                 ratios = str2double(strip(split(text, ',')));
                 try
                     openmebius.domain.experiment.TracerInputValidator.validateRatios(ratios, count);
@@ -147,17 +147,17 @@ classdef InputPrompter
                 token = "y";
             end
             while true
-                answer = lower(obj.text(title + " (y/n)", token, "y: はい / n: いいえ"));
+                answer = lower(obj.text(title + " (y/n)", token, "y: yes / n: no"));
                 if ismember(answer, ["y","yes","n","no"])
                     yes = ismember(answer, ["y","yes"]);
                     return
                 end
-                obj.write("y または n を入力してください。");
+                obj.write("Enter y or n.");
             end
         end
 
         function path = path(obj, title, default)
-            path = obj.text(title, default, "パスは空白を含んでもそのまま入力できます。");
+            path = obj.text(title, default, "Paths containing spaces can be entered as is.");
             if startsWith(path, '"') && endsWith(path, '"') && strlength(path) >= 2
                 path = extractBetween(path, 2, strlength(path)-1);
             end

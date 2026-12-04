@@ -1,138 +1,143 @@
 ---
-title: 対話式CUI
+title: Interactive CUI
 author: Tatsumi Imada
 date: 2026-11-25
 category: Jekyll
 layout: post
 ---
 
-# 起動
+# Starting the CUI
 
-MATLABのコマンドウィンドウで、リポジトリを現在のフォルダーにして実行します。
-[MATLAB API](matlab-api.md)と同じMATLAB・Toolboxが必要です。
-App Designerは起動しません。
+In the MATLAB Command Window, make the repository the current folder and run the commands below.
+The CUI needs the same MATLAB release and toolboxes as the [MATLAB API](matlab-api.md).
+It does not launch App Designer.
 
 ```matlab
 addpath("src");
 p = OpenMebius2CUI();
 
-% 既存プロジェクトから再開する場合
+% Resume an existing project
 p = OpenMebius2CUI("C:\analyses\ecoli");
 ```
 
-終了時には、開いているプロジェクトの `ProjectClient` が返ります。
-作成・読込前に終了した場合は空配列です。CUI終了後も `p.getBatches()` などの
-公開APIを利用できます。CUIは定常MFAを対象とし、既存GUIと同じプロジェクト形式を使います。
+On exit, the CUI returns the `ProjectClient` of the open project.
+If you exit before creating or opening a project, it returns an empty array. After the CUI exits,
+you can keep using the public API, for example `p.getBatches()`. The CUI targets steady-state MFA
+and uses the same project format as the existing GUI.
 
-# 基本操作
+# Basic operation
 
-番号で操作を選択し、各項目の角括弧内の値をEnterで採用します。
-パスに空白があってもそのまま入力できます。前後のダブルクォートも使用できます。
+Select an action by its number, and press Enter to accept the value shown in square brackets.
+Paths that contain spaces can be entered as is. Surrounding double quotes are also accepted.
 
-| 入力 | 動作 |
+| Input | Effect |
 |---|---|
-| `?` | 入力欄の説明を表示 |
-| Enter | 表示中の既定値を採用 |
-| `:back` | 入力中のフォームを取り消してメニューへ戻る |
-| `:quit` | 保存済みの操作を保持して終了。入力途中のフォームは破棄 |
-| `1,3` / `all` | 複数選択の番号 / 全項目 |
-| `y` / `n` | 確認に回答 |
+| `?` | Show help for the current field |
+| Enter | Accept the default value shown |
+| `:back` | Cancel the current form and return to the menu |
+| `:quit` | Exit, keeping all completed operations. The form in progress is discarded |
+| `1,3` / `all` | Numbers for a multiple selection / all items |
+| `y` / `n` | Answer a confirmation |
 
-数値欄では `1e-6` などの数値表記を使います。`1/3` などのMATLAB式は実行しません。
-不正な数値・範囲・割合は再入力になります。APIが入力や計算のエラーを返した場合は、
-エラーを表示してメニューに戻ります。後で `:back` を入力しても、すでに確定した別の操作は取り消しません。
+Numeric fields accept numeric notation such as `1e-6`. MATLAB expressions such as `1/3` are not evaluated.
+Invalid numbers, out-of-range values and invalid ratios are asked for again. If the API returns an
+input or calculation error, the CUI shows the error and returns to the menu. Entering `:back` later
+does not undo other operations that were already completed.
 
-# プロジェクトと入力
+# Projects and inputs
 
-起動時に新規作成か既存プロジェクトの読込を選びます。
-新規作成では `model` 配下のテンプレート、または直接指定したモデルディレクトリをコピーします。
-保存先の親フォルダーはあらかじめ用意し、プロジェクトには未使用のディレクトリ名を指定してください。
-プロジェクト名・作成者・生物種と、MDVの自然同位体補正法を設定します。
+At startup, choose whether to create a new project or open an existing one.
+A new project copies a template under `model`, or a model directory you specify directly.
+The parent folder of the destination must already exist, and the project directory name must not be in use.
+You then set the project name, author, organism, and the MDV natural isotope correction method.
 
-補正法は `skew`、`matrix`、`least-squares`、`least-squares-with-fraction` から選択します。
-この設定はCUIセッションと出力スクリプトで使用します。既存プロジェクトを再度開く際にも選択します。
+The correction method is one of `skew`, `matrix`, `least-squares` and `least-squares-with-fraction`.
+It is used in the CUI session and in exported scripts. You also choose it when reopening an existing project.
 
-| メニュー | 入力補助・処理 |
+| Menu | Input help and processing |
 |---|---|
-| 1 実験データの取込 | XLSXファイルまたはディレクトリを指定。複数ファイルは番号で選択。プロジェクト内にコピーし、同名はスキップ |
-| 2 実験情報 | 実験を選択して `mu > 0`、`ODi >= 0`、`ODf > ODi` を入力。既存値を表示 |
-| 3 取り込み速度 | 実験と基質・交換代謝物を選択して速度を設定。符号・単位はモデルに合わせる |
-| 4 標識条件 | トレーサー定義・純度の追加／更新、または実験と基質ごとの混合比を設定 |
-| 5 MDV計算 | 全実験のMDVを補正・保存し、選択した実験のMDVを表示 |
-| 10 入力一覧 | 実験情報・取り込み速度・トレーサー混合条件・バッチを表示 |
+| 1 Import experimental data | Specify an XLSX file or directory. Select multiple files by number. Files are copied into the project; files with the same name are skipped |
+| 2 Experiment information | Select an experiment and enter `mu > 0`, `ODi >= 0`, `ODf > ODi`. Current values are shown |
+| 3 Substrate uptake rates | Select an experiment and a substrate or exchange metabolite, then set the rate. Use the sign and unit of the model |
+| 4 Label definitions and tracer mixtures | Add or update tracer definitions and purity, or set the mixture ratios per experiment and substrate |
+| 5 Calculate and review MDVs | Correct and save the MDVs of all experiments, and show the MDVs of the selected experiment |
+| 10 Show current inputs and batches | Show experiment information, uptake rates, tracer mixtures and batches |
 
-生のMS強度は既存形式の実験XLSXから取り込みます。CUIはMSピークのセル編集を行いません。
-ワークブックの構成は [Data format](format.md) を参照してください。
-実験情報・速度・混合条件を確定すると、入力の検証とMDVの再計算を行って保存します。
-検証またはMDV計算に失敗した変更は、メモリ上の実験データにも適用されません。
+Raw MS intensities are imported from experiment XLSX files in the existing format. The CUI does not
+edit MS peak cells. See [Data format](format.md) for the workbook layout.
+When you confirm experiment information, rates or tracer mixtures, the inputs are validated, the MDVs
+are recalculated, and the result is saved. A change that fails validation or MDV calculation is not
+applied to the in-memory experiment data either.
 
-トレーサーの混合候補は基質と原子数が一致する定義に絞ります。
-複数選択した順に `0.8,0.2` のように割合を入力します。各割合は0〜1、合計は1です。
-定義の純度は、例えば炭素6個の `[1]Glc` に対してパターン `#100000,#000000`、
-割合 `0.99,0.01` と入力します。同名の一意な定義は更新できます。
-原子数を変える場合、または既存モデル内で名前が重複している場合は新しい名前を使います。
+Tracer mixture candidates are limited to definitions whose substrate and atom count match.
+Enter the ratios in the order of selection, for example `0.8,0.2`. Each ratio is between 0 and 1, and the total is 1.
+For definition purity, for example for `[1]Glc` with 6 carbons, enter the patterns `#100000,#000000`
+and the ratios `0.99,0.01`. A uniquely named definition can be updated under the same name.
+To change the atom count, or when a name is duplicated in the existing model, use a new name.
 
-# 計算と結果
+# Calculations and results
 
-メニュー6でバッチを追加、または計算待ちのバッチを編集します。
-計算済みのバッチを選ぶと、その設定を引き継いだ新しいバッチを作成します。
+Menu 6 adds a batch or edits a batch that is ready to run.
+Selecting a finished batch creates a new batch that inherits its settings.
 
-設定できる項目は、実験の選択、初期点数、初期点探索の制限時間、直列／並列実行、
-ワーカー数、FVAの上下限、最適化時の上下限制約、有限差分ステップ幅の探索、
-信頼区間の計算方法と試行数、乱数シードです。複数実験を選ぶと同時フィットします。
-その他のソルバー設定は既存値を保持し、出力スクリプト上でも変更できます。
+The settings are: experiment selection, number of initial points, time limit for the initial point
+search, serial or parallel execution, number of workers, FVA lower and upper bounds, flux bound
+constraints during optimization, finite-difference step size search, confidence interval method and
+number of trials, and random seed. Selecting multiple experiments fits them simultaneously.
+Other solver settings keep their existing values and can also be changed in the exported script.
 
-メニュー7は入力を検証し、確認後に計算待ちのバッチを実行します。
-メニュー8では保存された結果のRSS、カイ二乗閾値、フラックス表と実測／推定MDVを表示します。
-計算終了だけで適合性を判断せず、RSSとMDVの一致を確認してください。
-結果表示は計算時の結果です。後から編集した入力は再計算するまで結果に反映されません。
+Menu 7 validates the inputs and, after confirmation, runs the batches that are ready.
+Menu 8 shows the RSS, the chi-square threshold, the flux table, and the measured and estimated MDVs of a saved result.
+Do not judge the fit only by the calculation finishing; check the RSS and the MDV agreement.
+Results reflect the inputs at calculation time. Inputs edited later are not reflected until you recalculate.
 
-既定は直列実行です。乱数シードの初期値は42で、CUIを開き直すと42に戻ります。
-Grid searchの直列／並列実行は最適化とは別に選択できます。
-並列最適化とMonte Carlo信頼区間計算にはParallel Computing Toolboxが必要です。
-シードは並列ワーカーの乱数列までは制御しません。数値を比較する場合は直列実行と
-同一のMATLAB・Toolbox・ソース版を使用してください。
+Execution is serial by default. The random seed starts at 42 and resets to 42 when the CUI is reopened.
+Serial or parallel execution of the grid search can be chosen separately from the optimization.
+Parallel optimization and Monte Carlo confidence intervals require Parallel Computing Toolbox.
+The seed does not control the random streams of parallel workers. When comparing numbers, use serial
+execution and the same MATLAB release, toolboxes and source version.
 
-# 再実行スクリプト
+# Replay script
 
-メニュー9でバッチ、出力先の `.m` ファイル名、シードを指定します。
-計算前にも出力できます。出力には次の2点が必要です。
+In menu 9, specify the batches, the output `.m` file name and the seed.
+You can export before calculating. The output consists of the following two items.
 
 ```text
 replay_analysis.m
 replay_analysis_inputs/
-    model/          # 標識定義・純度を含む現在のモデル
-    experiments/    # 取り込んだ実験ワークブック
+    model/          # current model, including label definitions and purity
+    experiments/    # imported experiment workbooks
 ```
 
-両方を一緒に保管してください。既存のスクリプトや同名の入力ディレクトリは上書きしません。
-モデル・実験ディレクトリ内への出力も拒否します。スクリプト名には有効なMATLAB識別子を使います。
+Keep both together. Existing scripts and input directories with the same name are not overwritten.
+Output into the model or experiment directories is refused. The script name must be a valid MATLAB identifier.
 
 ```matlab
 run("C:\analyses\replay_analysis.m");
 ```
 
-スクリプトには、出力時点の実験情報、取り込み速度、混合条件、補正法、全バッチ設定、
-シードを明示します。モデル中の標識純度は添付した `label.json` に保存されます。
-過去の結果に埋め込まれた入力ではなく、**出力時点の入力**を再計算します。
-元のプロジェクトを移動しても実行できます。OpenMebius2の設置場所が変わった場合は、
-先頭の `sourceDirectory` を変更してください。
+The script states explicitly the experiment information, uptake rates, tracer mixtures, correction
+method, all batch settings and seed as of export. Label purity in the model is stored in the attached
+`label.json`. The script recalculates from the **inputs at export time**, not from the inputs embedded
+in past results. It runs even if the original project is moved. If OpenMebius2 is installed in a
+different location, change `sourceDirectory` at the top of the script.
 
-毎回スクリプトと同じフォルダーに新しいプロジェクトを作成し、MDV・MFAを計算して
-HDF5、manifest、フラックス／MDV比較のCSVを保存します。
-実行後のワークスペースには `p`、`projectDirectory`、`batchIDs`、`fluxTables`、
-`fitTables`、`RSS` が残ります。
+Each run creates a new project in the same folder as the script, calculates MDVs and MFA, and saves
+HDF5 files, a manifest, and CSV files of the flux and MDV comparisons.
+After the run, the workspace contains `p`, `projectDirectory`, `batchIDs`, `fluxTables`,
+`fitTables` and `RSS`.
 
-# ecoliチュートリアルでの確認
+# Checking with the ecoli tutorial
 
-新規作成時にモデルパス `tutorial/ecoli/model` を指定し、
-`tutorial/ecoli/experiments/WT_ecoli.xlsx` を取り込みます。
-実験情報・速度・混合条件は既存値を採用し、MDVを計算します。
-短時間の動作確認には、初期点2、初期点探索60秒、直列実行、有限差分ステップ幅の探索なし、
-信頼区間なし、シード42を指定します。これはワークフロー確認用で、収束評価ではありません。
+When creating a new project, specify the model path `tutorial/ecoli/model`, and import
+`tutorial/ecoli/experiments/WT_ecoli.xlsx`.
+Accept the existing experiment information, rates and tracer mixtures, and calculate the MDVs.
+For a quick check, use 2 initial points, a 60-second initial point search, serial execution, no
+finite-difference step size search, no confidence intervals, and seed 42. This checks the workflow
+only; it is not a convergence assessment.
 
-自動テストは同じ対話操作を入力コールバックで再現し、実際のソルバーを実行します。
-元プロジェクトを移動した後で出力スクリプトを実行し、フラックス・RSS・推定MDVの一致を確認します。
+The automated tests reproduce the same interactive session through input callbacks and run the real solver.
+They move the original project, run the exported script, and check that the fluxes, RSS and estimated MDVs agree.
 
 ```matlab
 addpath("src", "tests");
@@ -142,5 +147,5 @@ results = runtests(["tests/InputPrompterTest.m", "tests/MatlabLiteralTest.m", ..
 assertSuccess(results);
 ```
 
-`InputFcn` はプロンプトを受け取り文字列を返し、`OutputFcn` は表示文字列を受け取ります。
-自動テストではこの2つを差し替えます。通常利用では指定不要です。
+`InputFcn` receives a prompt and returns a string, and `OutputFcn` receives the text to display.
+The automated tests replace these two. You do not need to specify them in normal use.
