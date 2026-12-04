@@ -130,9 +130,101 @@ switching results or selecting a reaction; other subplot choices remain availabl
 <img src="../../assets/images_tutorials/template_model7.png" alt="new_project_loaded" width="640"/>
 
 # Importing template data
+This section continues from [Create a new project](#create-a-new-project): a new project created from the ```Escherichia coli``` template model is loaded.
+Here, the mass spectrometry (MS) data of wild-type *E. coli* cultured with \[1-<sup>13</sup>C\]glucose (```dataset/WT_ecoli.xlsx``` in the unzipped ```OpenMebius2``` directory) is imported into the project.
+The structure of the experiment workbook is described in [Data format](format.md).
 
+1. Select the ```Experiment``` tab.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_0.png" alt="experiment_tab" width="640"/>
+
+{: start="2"}
+2. Click the ```Import data``` button.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_1.png" alt="import_data_button" width="640"/>
+
+{: start="3"}
+3. Navigate to the ```dataset``` folder in the unzipped ```OpenMebius2``` directory, select ```WT_ecoli.xlsx```, and click the ```Open``` button. You can select multiple files to import several experiments at once. The workbook is copied to the ```experiments``` folder of the project, and its file name (without the extension) is used as the experiment name.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_2.png" alt="select_experiment_file" width="640"/>
+
+{: start="4"}
+4. The imported experiment is added to the table as a row (```WT_ecoli```). Enter the specific growth rate ```mu``` (h<sup>-1</sup>) and the optical densities at the start of labeling (```ODi```) and at sampling (```ODf```) by double-clicking each cell. For this example, enter ```mu = 0.6345```, ```ODi = 0```, and ```ODf = 1```. Then click the ```Save``` button.
+    - The ratio ```ODi/ODf``` is used to correct the MDVs for the unlabeled biomass that existed before the tracer was added. ```ODi = 0``` means that all biomass was synthesized after the start of labeling.
+    - The table on the right shows the biomass composition (```Precursor``` and ```Biomass```) defined in the template model.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_3.png" alt="experiment_information" width="640"/>
 
 # 13C-metabolic flux analysis (13C-MFA)
+This section continues from [Importing template data](#importing-template-data) and estimates the metabolic fluxes of the ```WT_ecoli``` experiment.
+
+## Setting substrates and tracers
+1. Select the ```Tracer``` tab. The left table contains the measured fluxes of the reactions that exchange the substrate metabolites (```Subs_```) with the metabolic network, and the right table contains the labeling pattern of each substrate metabolite.
+2. Double-click the cells of the left table and enter the measured fluxes (mmol gDCW<sup>-1</sup> h<sup>-1</sup>): ```Subs_Glc = 8.2066``` (glucose uptake, reaction ```r1```) and ```Subs_Ace = 3.6405``` (acetate excretion, reaction ```r28```). Leave ```NaN``` for ```Subs_CO2``` and ```Subs_THF``` so that their fluxes are estimated without a measured value.
+3. Double-click the ```Subs_Glc``` cell of the right table to open the ```Tracer selection config``` window. Check ```[1]Glc```, enter ```1``` in ```Ratio```, and click the ```Save``` button. The isotopic purity of each tracer (99 % for ```[1]Glc```) is defined in the ```label.json``` file of the model (see [Data format](format.md)).
+    - To use a mixture of tracers, check ```Allow multiple tracer pattern for one substrate```, select the tracers, and enter ratios that sum to 1.
+    - Tracers that are not listed can be defined with the ```Config``` button of the ```Tracer``` tab.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_4.png" alt="tracer_selection_config" width="640"/>
+
+{: start="4"}
+4. In the same way, select the unlabeled patterns for the other substrates with ratio ```1```: ```12C2``` for ```Subs_Ace```, and ```12C1``` for ```Subs_CO2``` and ```Subs_THF```. Each cell shows the selected tracer and its ratio (e.g., ```[1]Glc~1```). Scroll the table to the right to see all substrates. Then click the ```Save``` button.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_5.png" alt="tracer_settings" width="640"/>
+
+## Calculating MDVs
+
+{: start="5"}
+5. Select the ```Experiment``` tab again and click the ```Calculate``` button. Mass distribution vectors (MDVs) are calculated from the MS data, corrected for natural isotopes and for the unlabeled biomass (```ODi/ODf```). When the calculation is finished, ```MDV-derived tables have been updated successfully.``` is shown in the log.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_6.png" alt="calculate_mdv" width="640"/>
+
+## Running 13C-MFA
+
+{: start="6"}
+6. Select the ```Run``` tab and click the ```Auto``` button. A batch, the unit of calculation, is created for each experiment.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_7.png" alt="auto_batch" width="640"/>
+
+{: start="7"}
+7. (Optional) Select the batch and click the ```Config``` button to change the calculation settings. ```Iteration times for calculation``` is the number of optimizations started from different initial flux distributions; the best fit among them is reported as the result. ```Parallel workers``` is limited to the number of CPU cores of your computer. The default settings are used in this tutorial. Click the ```Close``` button.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_8.png" alt="batch_config" width="640"/>
+
+{: start="8"}
+8. Select the batch and click the ```Run``` button.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_9.png" alt="run_batch" width="640"/>
+
+{: start="9"}
+9. The progress is shown at the bottom left of the window. With the default settings, the calculation took about 9 minutes on a laptop with 8 CPU cores. To stop the calculation, click the ```Cancel``` button.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_10.png" alt="running_batch" width="640"/>
+
+{: start="10"}
+10. When the calculation is finished, a check mark is shown next to the batch ID, and the log shows the elapsed time and the minimum residual sum of squares (RSS) as ```Flux calculation completed (Elapsed time: ..., RSS: ...)```. The result is saved in the ```results``` folder of the project.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_11.png" alt="batch_completed" width="640"/>
+
+## Checking the result
+
+{: start="11"}
+11. Select the ```Result``` tab and click the row of the result. The estimated fluxes are shown in the table and on the metabolic pathway map, and the RSS values of all optimizations are shown as a histogram with the threshold of the chi-square test at the lower right. The RSS in the result table is shown in green when the result passes the chi-square test. See [Opening example projects](#opening-example-projects) for the other views of the result, such as flux variability, measured and simulated MDVs, and comparison of results.
+
+{: align="center"}
+<img src="../../assets/images_tutorials/mfa_12.png" alt="mfa_result" width="800"/>
 
 # Instationary-MFA (INST-MFA)
 

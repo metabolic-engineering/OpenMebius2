@@ -12,7 +12,7 @@ classdef ConsoleReplayIntegrationTest < matlab.unittest.TestCase
             transcript = output.Transcript;
             testCase.assertFalse(transcript.Exhausted,join(transcript.Output,newline));
             testCase.assertEqual(transcript.Position,numel(transcript.Answers));
-            testCase.assertFalse(any(startsWith(transcript.Output,"エラー")),join(transcript.Output,newline));
+            testCase.assertFalse(any(startsWith(transcript.Output,"Error")),join(transcript.Output,newline));
             p = output.Project;
             id = p.getResultIDs();
             testCase.assertNumElements(id,1);
