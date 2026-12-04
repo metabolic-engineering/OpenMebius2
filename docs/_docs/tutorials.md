@@ -52,6 +52,26 @@ Before we analyze your own data, you can try to reproduce the results of these e
 <img src="../../assets/images_tutorials/result_sample_5.png" alt="fva_result" width="640"/>
 <img src="../../assets/images_tutorials/result_sample_6.png" alt="flux_map" width="640"/>
 
+In **Result > Overview**, select a result and choose **Sankey (Flux)** or
+**Sankey (Carbon)** from **Subplot type** to display boundary flows in the
+lower-right plot. External metabolites (`Subs_`) flow into or out of
+**Metabolism** according to the signed reaction flux; biomass is shown as a
+separate flow. Each ribbon displays its value.
+
+- **Sankey (Flux)** uses absolute best-fit exchange fluxes in mmol gDCW⁻¹ h⁻¹
+  and biomass growth in h⁻¹. These quantities have different units; their
+  numerical values determine ribbon widths.
+- **Sankey (Carbon)** converts exchange fluxes using metabolite carbon counts
+  and growth using the biomass precursor composition, giving a common scale
+  of mmol C gDCW⁻¹ h⁻¹. This conversion uses the currently loaded model;
+  missing carbon or biomass information, or mismatched reaction definitions,
+  produces an explanatory message instead of a diagram.
+
+Both choices use the unrounded best-fit result, independent of the table's
+relative-flux display. Zero flows are omitted. No balancing flows are added
+when incoming and outgoing totals differ. The selection is retained when
+switching results or selecting a reaction; other subplot choices remain available.
+
 1. Choose the ```Details``` item in the drop-down menu on the top of the result table to view simulated and measured mass distribution vectors (MDVs) for each metabolite.
 
 {: align="center"}

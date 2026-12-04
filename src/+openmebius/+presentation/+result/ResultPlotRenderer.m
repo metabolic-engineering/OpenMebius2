@@ -224,6 +224,51 @@ classdef ResultPlotRenderer
             openmebius.presentation.result.ResultPlotRenderer.finish(ax, state, data);
         end
 
+        function sankey(ax, data)
+            state = openmebius.presentation.result.ResultPlotRenderer.begin(ax, "exchange-sankey");
+            if state.Ready && isequaln(state.Data, data)
+                return
+            end
+            delete(state.Handles(isgraphics(state.Handles)));
+            textColor = repmat(0.15 + 0.75 * double(data.IsDarkTheme), 1, 3);
+            if isempty(data.Values)
+                ax.XLim = [0, 1]; ax.YLim = [0, 1]; ax.Visible = 'off';
+                state.Handles = text(ax, 0.5, 0.5, data.EmptyMessage, ...
+                    'HorizontalAlignment', 'center', 'Interpreter', 'none', ...
+                    'Color', textColor, 'FontSize', 11, 'Tag', 'SankeyEmptyMessage');
+            else
+                chart = SankeyPlot(data.Sources, data.Targets, data.Values, NodeNames = data.NodeNames);
+                colors = repmat([0.45, 0.45, 0.45], numel(data.NodeNames), 1);
+                for edge = 1:numel(data.Values)
+                    node = max(data.Sources(edge), data.Targets(edge));
+                    if data.ReactionIDs(edge) == "biomass"
+                        colors(node, :) = [0.80, 0.47, 0.65];
+                    elseif data.Direction(edge) == "in"
+                        colors(node, :) = [0, 0.45, 0.70];
+                    else
+                        colors(node, :) = [0.90, 0.62, 0];
+                    end
+                end
+                handles = chart.plot(ax, ShowValues = true, NodeColors = colors, FontSize = 10);
+                set([handles.Labels; handles.ValueLabels], 'Color', textColor);
+                % Keep the central label clear of numbers on outgoing ribbons.
+                handles.Labels(1).Position = [mean(handles.Nodes(1).XData), ...
+                    max(handles.Nodes(1).YData) + 0.03, 0];
+                handles.Labels(1).HorizontalAlignment = 'center';
+                handles.Labels(1).VerticalAlignment = 'bottom';
+                for edge = 1:numel(data.Values)
+                    node = max(data.Sources(edge), data.Targets(edge));
+                    handles.Links(edge).FaceColor = colors(node, :);
+                end
+                % Leave room for metabolite names at both ends of the plot.
+                ax.XLim = ax.XLim + [-0.45, 0.45];
+                state.Handles = handles.Group;
+            end
+            title(ax, {char(data.Title), char(data.Caption)}, ...
+                'Interpreter', 'none', 'FontSize', 11, 'Visible', 'on', 'Color', textColor);
+            openmebius.presentation.result.ResultPlotRenderer.finish(ax, state, data);
+        end
+
         function exitFlags(ax, data)
             state = openmebius.presentation.result.ResultPlotRenderer.begin(ax, "optimization-exitflag-pie");
             if state.Ready && isequaln(state.Data, data)

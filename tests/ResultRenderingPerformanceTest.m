@@ -13,6 +13,36 @@ classdef ResultRenderingPerformanceTest < matlab.unittest.TestCase
         end
     end
     methods (Test)
+        function sankeySwitchesBasisAndRestoresCartesianPlots(testCase)
+            ax = testCase.Axes;
+            flows = table(["Subs_Glc --> A"; "A --> Subs_Ace"; ""], [2; 1; 0.5], ...
+                'VariableNames', {'Reaction', 'Flux'}, 'RowNames', {'r1', 'r2', 'biomass'});
+            data = openmebius.application.result.ResultSankeyBuilder.build(flows);
+            data.Title = "Exchange flows"; data.Caption = "Flux"; data.IsDarkTheme = false;
+            renderer = @openmebius.presentation.result.ResultPlotRenderer.sankey;
+            renderer(ax, data);
+            before = ax.Children;
+            testCase.verifyNumElements(findall(ax, 'Tag', 'SankeyValueLabel'), 3);
+            testCase.verifyEqual(ax.Title.Color, [0.15, 0.15, 0.15]);
+            renderer(ax, data);
+            testCase.verifyEqual(ax.Children, before);
+            data.Values = [12; 2; 4]; data.Caption = "Carbon";
+            data.IsDarkTheme = true;
+            renderer(ax, data);
+            testCase.verifyNumElements(findall(ax, 'Tag', 'SankeyLink'), 3);
+            labels = findall(ax, 'Tag', 'SankeyValueLabel');
+            testCase.verifyEqual(labels(1).Color, [0.9, 0.9, 0.9], 'AbsTol', 1e-12);
+            testCase.verifyEqual(sort(str2double(string({labels.String}))), [2, 4, 12]);
+            data.Values = []; data.EmptyMessage = "Unavailable";
+            renderer(ax, data);
+            testCase.verifyEmpty(findall(ax, 'Tag', 'SankeyLink'));
+            testCase.verifyNumElements(findall(ax, 'Tag', 'SankeyEmptyMessage'), 1);
+            openmebius.presentation.result.ResultPlotRenderer.optimizationRSS(ax, ...
+                struct('RSS', [1; 2; 3], 'Threshold', 2, 'Title', "RSS", 'UseLogScale', false));
+            testCase.verifyEmpty(findall(ax, 'Tag', 'SankeyEmptyMessage'));
+            testCase.verifyEqual(string(ax.Visible), "on");
+            testCase.verifyEqual(ax.XScale, 'linear');
+        end
         function pathwayRetainsImageAndTextWhenHighlightChanges(testCase)
             ax = testCase.Axes;
             pixels = uint8(255 * ones(10, 20, 3));
