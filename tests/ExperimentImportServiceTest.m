@@ -45,7 +45,7 @@ classdef ExperimentImportServiceTest < matlab.unittest.TestCase
             testCase.verifyTrue(isfile(fullfile(experimentDirectory, 'WT_ecoli.xlsx')));
             testCase.verifyEqual(result.ImportedFiles, "WT_ecoli.xlsx");
             testCase.verifyEmpty(result.SkippedFiles);
-            testCase.verifyTrue(any(contains(result.Messages, "Experimental data loaded successfully.")));
+            testCase.verifyTrue(any(contains(result.Messages, "Experiments loaded from ")));
 
         end % importFilesBuildsExperimentsAndBatch
 

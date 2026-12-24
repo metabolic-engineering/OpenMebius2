@@ -6,6 +6,7 @@ classdef ProjectArtifacts
         Experiments
         Batch
         Result
+        RecoveredBatchIDs (:, 1) string
         Messages (:, 1) string
     end
 
@@ -18,6 +19,7 @@ classdef ProjectArtifacts
                 options.Experiments
                 options.Batch
                 options.Result
+                options.RecoveredBatchIDs string = strings(0, 1)
                 options.Messages string = strings(0, 1)
             end
 
@@ -25,6 +27,7 @@ classdef ProjectArtifacts
             obj.Experiments = options.Experiments;
             obj.Batch = options.Batch;
             obj.Result = options.Result;
+            obj.RecoveredBatchIDs = options.RecoveredBatchIDs(:);
             obj.Messages = options.Messages(:);
 
         end

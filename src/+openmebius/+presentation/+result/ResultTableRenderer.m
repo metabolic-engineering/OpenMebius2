@@ -22,6 +22,7 @@ classdef ResultTableRenderer
         end
 
         function batchStyles(tableObject, rules, styleFactory)
+            setappdata(tableObject, 'OpenMebiusBatchStyles', rules);
             removeStyle(tableObject);
             if isempty(rules)
                 return
@@ -32,6 +33,25 @@ classdef ResultTableRenderer
                 cells = [[selected.Rows]', [selected.Columns]'];
                 addStyle(tableObject, styleFactory(key), 'cell', cells);
             end
+        end
+
+        function updateBatchStyle(tableObject, change, styleFactory)
+            if isempty(change)
+                return
+            end
+            rules = getappdata(tableObject, 'OpenMebiusBatchStyles');
+            if isempty(rules)
+                return
+            end
+            index = find([rules.Rows] == change.Rows & ...
+                [rules.Columns] == change.Columns, 1);
+            if isempty(index) || rules(index).StyleKey == change.StyleKey
+                return
+            end
+            % Cells with the same icon share one style configuration.
+            rules(index) = change;
+            openmebius.presentation.result.ResultTableRenderer.batchStyles( ...
+                tableObject, rules, styleFactory);
         end
 
         function resultStyles(tableObject, rules, styleFactory, theme)

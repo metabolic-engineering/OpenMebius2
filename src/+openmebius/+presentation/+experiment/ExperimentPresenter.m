@@ -101,11 +101,8 @@ classdef ExperimentPresenter
 
         function viewModel = presentFileImportCanceled(~)
 
-            notification = openmebius.presentation.notification ...
-                .Notification.warning("No file selected.");
             viewModel = openmebius.presentation.experiment ...
-                .ExperimentImportViewModel( ...
-                Notifications = {notification});
+                .ExperimentImportViewModel();
 
         end % presentFileImportCanceled
 
@@ -113,7 +110,7 @@ classdef ExperimentPresenter
 
             viewModel = obj.presentImportOutcome( ...
                 outcome, ...
-                "Experimental data imported successfully.", ...
+                "Experiment files", ...
                 "Experiment import failed");
 
         end % presentFileImportOutcome
@@ -122,7 +119,7 @@ classdef ExperimentPresenter
 
             viewModel = obj.presentImportOutcome( ...
                 outcome, ...
-                "Experimental data reloaded.", ...
+                "", ...
                 "Experiment reload failed");
 
         end % presentReloadOutcome
@@ -131,7 +128,7 @@ classdef ExperimentPresenter
 
             viewModel = obj.presentImportOutcome( ...
                 outcome, ...
-                "Raw MS data imported successfully.", ...
+                "Raw MS files", ...
                 "Raw MS data import failed");
 
         end % presentRawMSImportOutcome
@@ -147,14 +144,16 @@ classdef ExperimentPresenter
         function viewModel = presentInfoSaveOutcome(obj, outcome)
 
             viewModel = obj.presentEditOutcome( ...
-                outcome, "Experiment save failed");
+                outcome, "Experiment save failed", ...
+                Summary = "Experiment data saved.");
 
         end % presentInfoSaveOutcome
 
         function viewModel = presentTracerSaveOutcome(obj, outcome)
 
             viewModel = obj.presentEditOutcome( ...
-                outcome, "Tracer save failed");
+                outcome, "Tracer save failed", ...
+                Summary = "Tracer and uptake data saved.");
 
         end % presentTracerSaveOutcome
 
@@ -162,7 +161,7 @@ classdef ExperimentPresenter
 
             notification = openmebius.presentation.notification ...
                 .Notification.warning( ...
-                "Please select a tracer to copy.");
+                "Select a tracer to copy.");
             viewModel = openmebius.presentation.experiment ...
                 .ExperimentEditViewModel( ...
                 Notifications = {notification});
@@ -247,9 +246,8 @@ classdef ExperimentPresenter
 
             if outcome.isSuccess()
                 result = outcome.Result;
-                notifications = ...
-                    openmebius.presentation.experiment ...
-                    .ExperimentPresenter.editNotifications(result);
+                notifications = openmebius.presentation.notification ...
+                    .Notification.details(result.Messages);
                 viewModel = openmebius.presentation.experiment ...
                     .TracerConfigurationViewModel( ...
                     IsSuccessful = true, ...
@@ -278,20 +276,20 @@ classdef ExperimentPresenter
         end % presentTracerConfigurationOutcome
 
         function viewModel = presentImportOutcome( ...
-                ~, outcome, successMessage, errorTitle)
+                ~, outcome, fileLabel, errorTitle)
 
             arguments
                 ~
                 outcome (1, 1) openmebius.application.experiment ...
                     .ExperimentImportOutcome
-                successMessage (1, 1) string
+                fileLabel (1, 1) string
                 errorTitle (1, 1) string
             end
 
             if outcome.isSuccess()
                 notifications = openmebius.presentation.experiment ...
                     .ExperimentPresenter.importNotifications( ...
-                    outcome.Result, successMessage);
+                    outcome.Result, fileLabel);
                 sectionStatus = "finished";
                 result = outcome.Result;
             else
@@ -330,13 +328,18 @@ classdef ExperimentPresenter
                 options.SuccessStatus (1, 1) string = "finished"
                 options.ErrorStatus (1, 1) string = "error"
                 options.IncludeUpdatedTable (1, 1) logical = false
+                options.Summary (1, 1) string = ""
             end
 
             updatedTable = table();
 
             if outcome.isSuccess()
-                notifications = openmebius.presentation.experiment ...
-                    .ExperimentPresenter.editNotifications(outcome.Result);
+                notifications = openmebius.presentation.notification ...
+                    .Notification.details(outcome.Result.Messages);
+                if options.Summary ~= ""
+                    notifications{end + 1, 1} = openmebius.presentation ...
+                        .notification.Notification.summary(options.Summary);
+                end
                 sectionStatus = options.SuccessStatus;
 
                 if options.IncludeUpdatedTable
@@ -372,56 +375,39 @@ classdef ExperimentPresenter
 
         function notifications = successNotifications(result)
 
-            messages = string(result.Messages);
-            messages = messages(:);
+            import openmebius.presentation.notification.Notification
 
-            if isempty(messages)
-                messages = "MDV calculation completed.";
+            notifications = Notification.details(result.Messages);
+            if isempty(result.Warnings)
+                summary = Notification.summary("MDV calculated.");
+            else
+                text = result.Warnings(1);
+                if numel(result.Warnings) > 1
+                    text = text + " (+" + string(numel(result.Warnings) - 1) + " more)";
+                end
+                summary = Notification.warning(text);
             end
-
-            notifications = cell(numel(messages), 1);
-
-            for messageIndex = 1:numel(messages)
-                notifications{messageIndex} = ...
-                    openmebius.presentation.notification ...
-                    .Notification.info(messages(messageIndex));
-            end
+            notifications{end + 1, 1} = summary;
 
         end % successNotifications
 
-        function notifications = importNotifications( ...
-                result, successMessage)
+        function notifications = importNotifications(result, fileLabel)
 
-            messages = string(result.Messages);
-            messages = [messages(:); successMessage];
-            notifications = cell(numel(messages), 1);
+            import openmebius.presentation.notification.Notification
 
-            for messageIndex = 1:numel(messages)
-                notifications{messageIndex} = ...
-                    openmebius.presentation.notification ...
-                    .Notification.info(messages(messageIndex));
+            notifications = Notification.details(result.Messages);
+            if fileLabel == ""
+                return
             end
+
+            text = fileLabel + " imported: " + string(numel(result.ImportedFiles));
+            if ~isempty(result.SkippedFiles)
+                text = text + ", skipped: " + ...
+                    string(numel(result.SkippedFiles)) + " (already present).";
+            end
+            notifications{end + 1, 1} = Notification.summary(text);
 
         end % importNotifications
-
-        function notifications = editNotifications(result)
-
-            messages = string(result.Messages);
-            messages = messages(:);
-
-            if isempty(messages)
-                messages = "Experiment data updated.";
-            end
-
-            notifications = cell(numel(messages), 1);
-
-            for messageIndex = 1:numel(messages)
-                notifications{messageIndex} = ...
-                    openmebius.presentation.notification ...
-                    .Notification.info(messages(messageIndex));
-            end
-
-        end % editNotifications
 
     end % methods (Static, Access = private)
 

@@ -120,7 +120,7 @@ classdef ResultPresenter < handle
             if outcome.isSuccess()
                 report = outcome.Result.Report;
                 notifications = obj.operationNotifications( ...
-                    outcome.Result, "Report generated successfully.");
+                    outcome.Result, "Report generated.");
             else
                 identifier = obj.outcomeIdentifier(outcome);
 
@@ -165,7 +165,7 @@ classdef ResultPresenter < handle
             if outcome.isSuccess()
                 notifications = obj.operationNotifications( ...
                     outcome.Result, ...
-                    "Result export completed successfully.");
+                    "Results exported.");
             else
                 identifier = obj.outcomeIdentifier(outcome);
                 knownIdentifiers = [ ...
@@ -207,7 +207,7 @@ classdef ResultPresenter < handle
 
             notification = openmebius.presentation.notification ...
                 .Notification.warning( ...
-                "Please select a result to save.");
+                "Select a result to save.");
             viewModel = openmebius.presentation.result ...
                 .ResultOperationViewModel( ...
                 Notifications = {notification});
@@ -269,8 +269,7 @@ classdef ResultPresenter < handle
                     Notifications = { ...
                     openmebius.presentation.notification ...
                     .Notification.warning( ...
-                    "Please select a flux to set " + ...
-                    "relative values.")});
+                    "Select a reference flux.")});
                 return
             end
 
@@ -316,7 +315,7 @@ classdef ResultPresenter < handle
                 for messageIndex = 1:numel(messages)
                     notifications{messageIndex} = ...
                         openmebius.presentation.notification ...
-                        .Notification.info(messages(messageIndex));
+                        .Notification.summary(messages(messageIndex));
                 end
 
                 viewModel = openmebius.presentation.result ...
@@ -371,7 +370,7 @@ classdef ResultPresenter < handle
 
             if outcome.isSuccess()
                 notification = openmebius.presentation.notification ...
-                    .Notification.info( ...
+                    .Notification.summary( ...
                     obj.formatResultInformation(outcome.Result), ...
                     Title = "Batch information");
             else
@@ -412,7 +411,7 @@ classdef ResultPresenter < handle
 
             if outcome.isSuccess()
                 notification = openmebius.presentation.notification ...
-                    .Notification.info( ...
+                    .Notification.summary( ...
                     obj.formatResultDiff(outcome.Result), ...
                     Title = "Analysis condition diff");
             else
@@ -909,22 +908,12 @@ classdef ResultPresenter < handle
         end % method mustBeValidHandle
 
         function notifications = operationNotifications( ...
-                ~, result, fallbackMessage)
+                ~, result, summary)
 
-            messages = string(result.Messages);
-            messages = messages(:);
+            import openmebius.presentation.notification.Notification
 
-            if isempty(messages)
-                messages = fallbackMessage;
-            end
-
-            notifications = cell(numel(messages), 1);
-
-            for messageIndex = 1:numel(messages)
-                notifications{messageIndex} = ...
-                    openmebius.presentation.notification ...
-                    .Notification.info(messages(messageIndex));
-            end
+            notifications = Notification.details(result.Messages);
+            notifications{end + 1, 1} = Notification.summary(summary);
 
         end % operationNotifications
 

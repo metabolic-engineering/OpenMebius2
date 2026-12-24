@@ -42,7 +42,7 @@ classdef LabelConfigurationUpdateServiceTest < matlab.unittest.TestCase
             testCase.verifyEqual(batch.Experiments, experiments);
             testCase.verifyEqual( ...
                 result.Messages, ...
-                "Label configuration applied successfully.");
+                "Label settings applied.");
 
         end
 

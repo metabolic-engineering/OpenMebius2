@@ -29,15 +29,10 @@ classdef TemplateModelLoadService < handle
 
             model = obj.ModelRepository.load(modelLocation);
 
-            messages = [
-                "Model folder found in " + modelLocation.Directory
-                "Model loaded successfully."
-                ];
-
             result = openmebius.application.model.TemplateModelLoadResult( ...
                 Model = model, ...
                 ModelLocation = modelLocation, ...
-                Messages = messages);
+                Messages = "Model folder: " + modelLocation.Directory);
 
         end
 

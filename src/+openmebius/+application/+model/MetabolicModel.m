@@ -114,6 +114,7 @@ classdef MetabolicModel < handle
         MatrixBuilder
         NetworkEnumerator
         MDVCalculator
+        EMUSnapshot = []
         EMUValidationErrors (:, 1) string = strings(0, 1)
 
     end % properties (Access = private)
@@ -193,6 +194,7 @@ classdef MetabolicModel < handle
             % None
 
             % Reset EMU-related properties
+            obj.EMUSnapshot = [];
             obj.tableEMU = table();
             obj.tableEMUReaction = table();
             obj.tableEMUSizeInfo = table();
@@ -389,7 +391,7 @@ classdef MetabolicModel < handle
             maximumCNumber = max(cell2mat(tableTracer.Num));
             substrateEMUsByLabel = struct();
 
-            msg = "Constructing substrate EMUs...";
+            msg = "Building substrate EMUs";
             reportMessage(obj, msg, "Info");
 
             for i = 1:size(tableTracer, 1)
@@ -1003,7 +1005,7 @@ classdef MetabolicModel < handle
 
             reportMessage( ...
                 obj, ...
-                "Listing up all EMUs from the model.", ...
+                "Listing model EMUs", ...
                 "Info");
             source = openmebius.mfa.EMUNetworkSource( ...
                 MSReactions = obj.getMSRxnTable(), ...
@@ -1120,7 +1122,7 @@ classdef MetabolicModel < handle
 
             reportMessage( ...
                 obj, ...
-                "List up A and B EMUs for each EMU size.", ...
+                "Grouping A and B EMUs by size", ...
                 "Info");
             modelReactions = obj.getModelRxnRev();
             result = obj.MatrixBuilder.buildAnBn( ...
@@ -1214,6 +1216,13 @@ classdef MetabolicModel < handle
 
         function snapshot = createCacheSnapshot(obj)
 
+            % Reuse the immutable snapshot and its DM decomposition
+            % across flux evaluations until the network is rebuilt.
+            if ~isempty(obj.EMUSnapshot)
+                snapshot = obj.EMUSnapshot;
+                return
+            end
+
             payload = struct( ...
                 "tableEMU", obj.tableEMU, ...
                 "tableEMUReaction", obj.tableEMUReaction, ...
@@ -1245,6 +1254,7 @@ classdef MetabolicModel < handle
 
         function applyCacheSnapshot(obj, snapshot)
 
+            obj.EMUSnapshot = snapshot;
             obj.tableEMU = snapshot.TableEMU;
             obj.tableEMUReaction = snapshot.TableEMUReaction;
             obj.tableEMUSizeInfo = snapshot.TableEMUSizeInfo;
@@ -1287,6 +1297,9 @@ classdef MetabolicModel < handle
                     );
             end % if
 
+            obj.EMUSnapshot = obj.EMUSnapshot.withCn( ...
+                obj.globalCn, obj.globalCnDiag);
+
         end % ensureCnMatrixAvailable
 
         function tf = isCnMatrixConsistent(obj)
@@ -1313,7 +1326,6 @@ classdef MetabolicModel < handle
                 tf = ...
                     ~isempty(obj.globalCn) && ...
                     ~isempty(obj.globalCnDiag) && ...
-                    ~ismatrix(obj.globalCn) && ...
                     size(obj.globalCn, 1) >= maxAn && ...
                     size(obj.globalCn, 2) == numMetabolite && ...
                     size(obj.globalCn, 3) >= maxEMUSize && ...

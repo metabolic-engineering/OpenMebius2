@@ -228,9 +228,81 @@ This section continues from [Importing template data](#importing-template-data) 
 
 # Instationary-MFA (INST-MFA)
 
+## Recover known fluxes from synthetic TCA measurements
+
+In **Project**, use **Browse** to select `tutorial/TCA (INST-MFA2)`
+and click **Load**. This project uses the same
+model, label definitions, fixed pools and 17 sampling times as
+`tutorial/TCA (INST-MFA)`. Both time courses were simulated from one
+known flux vector. Each uses the four fragment names from the model,
+including the spelling `Asparate`.
+
+1. In **Result**, select **TCA synthetic - Exact**. Compare the estimates
+   to `reference/fluxes.csv`. The weighted RSS should be near zero because
+   the generating model and the fitted model coincide.
+2. Select **TCA synthetic - Noisy**. Compare the measured and fitted
+   values at the same time and mass shift in `reference/mdv.csv`.
+   Measurement noise can change estimates even when the RSS is acceptable.
+3. In **Run**, duplicate one batch with **Duplicate this batch**. Inspect
+   **Config → INST-MFA** for the time order and pool sizes. Select
+   **INST Fisher** in **Optimization** and run the duplicate. Each batch
+   must contain 17 workbooks from one series in ascending time order.
+4. In `reference/directional-fluxes.csv`, compare `r11` and `r11_rev`
+   separately with their difference in `reference/fluxes.csv`. Large
+   uncertainty in the exchange rate can coexist with a well-fitted net rate.
+
+In the saved example, Exact has a weighted RSS of 2.75 × 10⁻¹³.
+Noisy has an RSS of 321.58, below the nominal 95% threshold of 361.65.
+The net rate of `r11` is −1.64917, close to its generating value of
+−1.65, even though `r11_rev` reaches its upper bound of 1000.
+The project README walks through an individual MDV at 5 seconds.
+
+The MS sheets include natural isotope contributions. Select **Skew method**
+if recalculating MDVs. The [MATLAB example](matlab-api.md#generate-synthetic-tca-measurements)
+rebuilds both series in a new directory.
+
+## Recover known fluxes from synthetic E. coli measurements
+
+In **Project**, use **Browse** to select `tutorial/ecoli (INST-MFA)`
+and click **Load**. This project reuses the model, tracer, growth rate
+and uptake rates of `tutorial/ecoli` (`WT_ecoli`). The generating flux
+is the distributed steady-state fit with each exchange rate capped at 10.
+Pool sizes for all 24 metabolites are assumed values, and 14 sampling
+times run from 0 to 120 seconds. The amino-acid fragments map directly
+to precursor EMUs, so the simulated MDVs behave like free precursor pools.
+
+Compare **E. coli synthetic - Exact** and **E. coli synthetic - Noisy**
+with `reference/fluxes.csv` as in the TCA example. In the saved example,
+Exact has a weighted RSS of 2.79 × 10⁻¹¹. Noisy has an RSS of 776.96,
+below the nominal 95% threshold of 1481.97. Its largest net-rate error
+is in malic enzyme `r17`, 2.32667 against a generating value of 1.83615.
+Even without noise the exchange of `r30` is not identifiable, because no
+measured fragment receives carbon from `THF_in`. The project README
+follows the time course in more detail. The
+[MATLAB example](matlab-api.md#generate-synthetic-e-coli-measurements)
+rebuilds both series in a new directory.
+
 # Evaluation of confidence intervals
 
 ## Grid search method
+
+For the TCA time course, duplicate the **Noisy** batch and keep INST-MFA
+enabled. Choose **INST Fisher**, **INST Adjoint** or **INST Collocation**
+under **Optimization**. Check **Calculate confidence intervals of fluxes**
+and select **Grid search** under **Algorithm for CI calculation**.
+Start with one reaction such as `r8` and one trial per grid point.
+Each trial refits the other rates across all measurement times.
+After the run, inspect the RSS profile and the flux limits in **Result**.
+For a reversible reaction, the profile reports the forward rate minus
+the reverse rate.
+
+To adjust the numerical settings for a new fit and its Grid search,
+open **Config → Optimization** and select an INST solver. If you inherited
+a completed fit, use **General → INST refit** to change only the Grid
+search refits. When a mesh exceeds the step limit, raise **Max integration
+steps** under **Time integration** to cover the count in the error message.
+For example, a mesh requiring 34,288 steps fits within a limit of 65,536.
+Keep **Integration tolerance** unchanged to retain the same accuracy target.
 
 ## Monte-Carlo method
 

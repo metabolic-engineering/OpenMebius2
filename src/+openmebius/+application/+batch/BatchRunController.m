@@ -1,6 +1,10 @@
 classdef BatchRunController < handle
     % BATCHRUNCONTROLLER Coordinates a user-requested complete batch run.
 
+    properties (SetAccess = private)
+        IsRunning (1, 1) logical = false
+    end
+
     properties (Access = private)
         Runner (1, 1) function_handle = @(~, ~) ...
             openmebius.application.batch.BatchExecutionResult(false)
@@ -44,6 +48,8 @@ classdef BatchRunController < handle
             end
 
             startedAt = obj.Clock();
+            obj.IsRunning = true;
+            cleanup = onCleanup(@() obj.finishRun()); %#ok<NASGU>
 
             try
                 reporters = struct( ...
@@ -116,6 +122,12 @@ classdef BatchRunController < handle
             result = obj.Runner(batch, resultDirectory, reporters);
 
         end % executeRunner
+
+        function finishRun(obj)
+
+            obj.IsRunning = false;
+
+        end % finishRun
 
     end % methods (Access = private)
 

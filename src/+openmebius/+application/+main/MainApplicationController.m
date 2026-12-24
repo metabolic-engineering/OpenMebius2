@@ -22,6 +22,8 @@ classdef MainApplicationController < handle
         BatchRunController openmebius.application.batch.BatchRunController
         ResultController openmebius.application.result ...
             .ResultOperationController
+        % Removed batches that the result list may still show.
+        RemovedBatchIds (:, 1) string = strings(0, 1)
     end
 
     methods
@@ -424,9 +426,22 @@ classdef MainApplicationController < handle
         function [outcome, batch] = removeBatches(obj, batchIds)
 
             batch = obj.Session.Batch;
+
+            % The run works on its own batch table: it would restore the
+            % batch, but not the deleted result files.
+            if obj.BatchRunController.IsRunning
+                outcome = openmebius.application.batch ...
+                    .BatchOperationOutcome( ...
+                    false, ...
+                    ErrorMessage = "Batches cannot be removed during " + ...
+                    "a batch run. Cancel the run or wait until it ends.");
+                return
+            end
+
             resultLocation = obj.Session.Project.Paths.resultLocation();
             outcome = obj.BatchController.remove( ...
                 batch, batchIds, resultLocation);
+            obj.RemovedBatchIds = [obj.RemovedBatchIds; string(batchIds(:))];
 
         end
 
@@ -492,6 +507,14 @@ classdef MainApplicationController < handle
                 options.NotificationReporter (1, 1) function_handle = @(~) []
                 options.ResultReporter (1, 1) function_handle = @(~) []
                 options.WorkspaceSnapshot = []
+            end
+
+            % Drop removed results from the list first, while the UI still
+            % responds. If a row disappears during the run, a late click on
+            % it fails inside uitable.
+            if ~isempty(obj.RemovedBatchIds)
+                options.ResultReporter(struct('ID', obj.RemovedBatchIds));
+                obj.RemovedBatchIds = strings(0, 1);
             end
 
             if ~isempty(options.WorkspaceSnapshot)

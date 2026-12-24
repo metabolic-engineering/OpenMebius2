@@ -46,7 +46,7 @@ classdef DuplicateProjectUseCase < handle
                     error( ...
                         "OpenMebius2:ProjectDuplicate:CopyFailed", ...
                         "Failed to duplicate project: %s", ...
-                        string(message));
+                        strtrim(string(message)));
                 end
 
                 metadata = openmebius.domain.project.ProjectMetadata( ...
@@ -140,7 +140,8 @@ classdef DuplicateProjectUseCase < handle
         function path = canonicalPath(path)
 
             try
-                path = string(java.io.File(char(path)).getCanonicalPath());
+                path = openmebius.infrastructure.filesystem.DirectoryStore ...
+                    .absolutePath(path);
             catch
                 path = string(path);
             end

@@ -14,6 +14,23 @@ classdef ResultPlotPresenterTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function selectsBetaBoundsAndGapFromSavedTrace(testCase)
+            presenter = openmebius.presentation.result.ResultPlotPresenter();
+            result = helpers.ResultPlotWorkspaceStub();
+            trace = [0.02 1 1 6 0 6 0.1 1 0; 0.1 5 8 4 2 2 0.1 2 2];
+            result.OptimizationStateData = struct("RSS", 4, "threshold", 6, ...
+                "ExitFlags", 0, "BetaTrace", trace);
+            context = testCase.context();
+            context.SelectionSource = "SubTable";
+            vm = presenter.present(testCase.model(), result, context);
+            testCase.verifyEqual(vm.SubPlot.Kind, "beta-bounds");
+            testCase.verifyEqual(vm.SubPlot.BetaTrace, trace);
+            context.SubPlotType = "exitflag-pie";
+            vm = presenter.present(testCase.model(), result, context);
+            testCase.verifyEqual(vm.SubPlot.Kind, "beta-gap");
+            testCase.verifyEqual(vm.SubPlot.BetaTrace, trace);
+        end
+
         function presentsSankeyForBatchAndReactionSelection(testCase)
             presenter = openmebius.presentation.result.ResultPlotPresenter();
             result = helpers.ResultPlotWorkspaceStub();

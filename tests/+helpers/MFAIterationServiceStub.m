@@ -7,6 +7,7 @@ classdef MFAIterationServiceStub < handle
         LastInitialIndependentValues double = []
         LastLinearEqualityMatrix double = zeros(0, 0)
         LastLinearEqualityRightHandSide double = zeros(0, 1)
+        LastCancellationRequested = []
         ReportOnRun (1, 1) logical = false
     end
 
@@ -32,6 +33,7 @@ classdef MFAIterationServiceStub < handle
                 options.InitialIndependentValues double = []
                 options.LinearEqualityMatrix double = zeros(0, 0)
                 options.LinearEqualityRightHandSide double = zeros(0, 1)
+                options.CancellationRequested function_handle = @() false
                 options.MessageReporter function_handle = @(~, ~) []
             end
 
@@ -43,6 +45,7 @@ classdef MFAIterationServiceStub < handle
                 options.LinearEqualityMatrix;
             obj.LastLinearEqualityRightHandSide = ...
                 options.LinearEqualityRightHandSide;
+            obj.LastCancellationRequested = options.CancellationRequested;
 
             if obj.ReportOnRun
                 options.MessageReporter( ...
@@ -50,6 +53,16 @@ classdef MFAIterationServiceStub < handle
             end
 
             result = obj.Result;
+
+            if iscell(result)
+                % Cycle through a sequence of results, one per call.
+                result = result{mod(obj.CallCount - 1, numel(result)) + 1};
+            end
+
+            if isa(result, 'MException')
+                % Simulates a solver that raises instead of returning a fit.
+                throw(result);
+            end
 
         end
 

@@ -31,7 +31,7 @@ classdef TemplateModelLoadServiceTest < matlab.unittest.TestCase
             testCase.verifyEqual( ...
                 result.ModelLocation.Directory, ...
                 modelLocation.Directory);
-            testCase.verifyGreaterThanOrEqual(numel(result.Messages), 2);
+            testCase.verifySubstring(result.Messages, modelLocation.Directory);
 
         end
 

@@ -56,7 +56,7 @@ classdef ResultSuggestionService < handle
             if numel(batchIDs) ~= 1 || numel(batchNames) ~= 1
                 error( ...
                     "OpenMebius2:ResultSuggestion:SelectionRequired", ...
-                    "Please select one result to view suggestions.");
+                    "Select one result to view suggestions.");
             end
 
         end % validateSelection

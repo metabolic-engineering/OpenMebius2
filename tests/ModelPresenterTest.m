@@ -84,11 +84,11 @@ classdef ModelPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual(viewModel.Result, result);
             testCase.verifyEqual( ...
                 messages, ...
-                ["Folder found."; "Model loaded."; ...
-                "Constructing EMU network..."]);
+                ["Folder found."; "Model loaded."]);
             testCase.verifyEqual( ...
                 viewModel.CompletionNotification.Message, ...
-                "EMU network was successfully constructed.");
+                "Model loaded.");
+            testCase.verifyEqual(viewModel.CompletionNotification.Level, "info");
 
         end
 
@@ -177,7 +177,7 @@ classdef ModelPresenterTest < matlab.unittest.TestCase
                 ["ms"; "atom"]);
             testCase.verifyEqual( ...
                 viewModel.CompletionNotification.Message, ...
-                "MS table saved");
+                "MS table saved.");
 
         end
 
@@ -229,7 +229,7 @@ classdef ModelPresenterTest < matlab.unittest.TestCase
                 viewModel.Notifications);
 
             testCase.verifyEqual( ...
-                messages, ["Exported."; "template.xlsx"]);
+                messages, ["Exported."; "template.xlsx"; "Template exported."]);
 
         end
 

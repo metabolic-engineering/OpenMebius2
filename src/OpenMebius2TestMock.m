@@ -20,6 +20,7 @@ classdef OpenMebius2TestMock < OpenMebius2
 
         Test_TriggerCancelDuringRun (1, 1) logical = false
         Test_RunInvoked (1, 1) logical = false
+        Test_OnRun (1, 1) function_handle = @(~) []
         Test_CancelInvoked (1, 1) logical = false
         Test_ReportCreated (1, 1) logical = false
         Test_ReportViewed (1, 1) logical = false
@@ -177,9 +178,10 @@ classdef OpenMebius2TestMock < OpenMebius2
         end
 
         function result = executeSmokeBatch( ...
-                app, ~, ~, ~)
+                app, ~, ~, reporters)
 
             app.Test_RunInvoked = true;
+            app.Test_OnRun(reporters);
 
             if app.Test_TriggerCancelDuringRun
                 callback = app.RunRunButton.ButtonPushedFcn;

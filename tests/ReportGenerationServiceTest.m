@@ -50,9 +50,7 @@ classdef ReportGenerationServiceTest < matlab.unittest.TestCase
             testCase.verifyEqual(generationResult.OutputPath, outputPath);
             testCase.verifyTrue( ...
                 any(contains(generationResult.Messages, outputPath)));
-            testCase.verifyGreaterThanOrEqual( ...
-                numel(generationResult.Messages), ...
-                2);
+            testCase.verifyNumElements(generationResult.Messages, 1);
 
         end
 

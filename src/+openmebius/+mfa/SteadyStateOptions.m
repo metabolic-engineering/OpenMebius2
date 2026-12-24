@@ -1,9 +1,23 @@
 classdef SteadyStateOptions
     % STEADYSTATEOPTIONS
-    % Validated nonlinear optimization options for steady-state MFA.
+    % Shared validated optimization options for steady-state and INST-MFA.
 
     properties (SetAccess = private)
         Algorithm (1, 1) string
+        InstTolerance (1,1) double
+        InstMaxIntegrationSteps (1,1) double
+        InstMaxRefinementLevels (1,1) double
+        InstReferenceRelativeTolerance (1,1) double
+        InstReferenceAbsoluteTolerance (1,1) double
+        InstMaxStepAttempts (1,1) double
+        InstMaxKrylovDirections (1,1) double
+        InstCollocationSteps (1,1) double
+        BetaMaxNodes (1, 1) double
+        BetaVerificationNodes (1, 1) double
+        BetaMaxSeconds (1, 1) double
+        BetaAbsoluteGap (1, 1) double
+        BetaRelativeGap (1, 1) double
+        BetaLocalStarts (1, 1) double
         MaxFunctionEvaluations (1, 1) double
         MaxIterations (1, 1) double
         FunctionTolerance (1, 1) double
@@ -30,7 +44,22 @@ classdef SteadyStateOptions
             arguments
                 options.Algorithm (1, 1) string {mustBeMember( ...
                     options.Algorithm, ...
-                    ["sqp", "sqp-legacy", "interior-point"])} = "sqp"
+                    ["sqp", "sqp-legacy", "interior-point", "beta", ...
+                    "inst-fisher", "inst-adjoint", "inst-collocation"])} = "sqp"
+                options.InstTolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-6
+                options.InstMaxIntegrationSteps (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 16384
+                options.InstMaxRefinementLevels (1,1) double {mustBeFinite,mustBeInteger,mustBeGreaterThanOrEqual(options.InstMaxRefinementLevels,2)} = 24
+                options.InstReferenceRelativeTolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-9
+                options.InstReferenceAbsoluteTolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-12
+                options.InstMaxStepAttempts (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 12
+                options.InstMaxKrylovDirections (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 20
+                options.InstCollocationSteps (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 4
+                options.BetaMaxNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBePositive} = 255
+                options.BetaVerificationNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 0
+                options.BetaMaxSeconds (1, 1) double {mustBeFinite, mustBePositive} = 60
+                options.BetaAbsoluteGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-6
+                options.BetaRelativeGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-4
+                options.BetaLocalStarts (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 8
                 options.MaxFunctionEvaluations (1, 1) double ...
                     {mustBeInteger, mustBePositive} = 1000000
                 options.MaxIterations (1, 1) double ...
@@ -64,6 +93,20 @@ classdef SteadyStateOptions
             end
 
             obj.Algorithm = options.Algorithm;
+            obj.InstTolerance = options.InstTolerance;
+            obj.InstMaxIntegrationSteps = options.InstMaxIntegrationSteps;
+            obj.InstMaxRefinementLevels = options.InstMaxRefinementLevels;
+            obj.InstReferenceRelativeTolerance = options.InstReferenceRelativeTolerance;
+            obj.InstReferenceAbsoluteTolerance = options.InstReferenceAbsoluteTolerance;
+            obj.InstMaxStepAttempts = options.InstMaxStepAttempts;
+            obj.InstMaxKrylovDirections = options.InstMaxKrylovDirections;
+            obj.InstCollocationSteps = options.InstCollocationSteps;
+            obj.BetaMaxNodes = options.BetaMaxNodes;
+            obj.BetaVerificationNodes = options.BetaVerificationNodes;
+            obj.BetaMaxSeconds = options.BetaMaxSeconds;
+            obj.BetaAbsoluteGap = options.BetaAbsoluteGap;
+            obj.BetaRelativeGap = options.BetaRelativeGap;
+            obj.BetaLocalStarts = options.BetaLocalStarts;
             obj.MaxFunctionEvaluations = options.MaxFunctionEvaluations;
             obj.MaxIterations = options.MaxIterations;
             obj.FunctionTolerance = options.FunctionTolerance;
@@ -74,18 +117,27 @@ classdef SteadyStateOptions
             obj.FiniteDifferenceStepSize = ...
                 options.FiniteDifferenceStepSize;
             obj.ScaleProblem = options.ScaleProblem;
-            obj.EnforceFluxBounds = options.EnforceFluxBounds;
+            analytic = options.Algorithm == "beta" || startsWith(options.Algorithm,"inst-");
+            obj.EnforceFluxBounds = options.EnforceFluxBounds || analytic;
             obj.RejectWorseThanInitial = options.RejectWorseThanInitial;
             obj.ObjectiveIncreaseTolerance = ...
                 options.ObjectiveIncreaseTolerance;
             obj.InitialFeasibilityTolerance = ...
                 options.InitialFeasibilityTolerance;
-            obj.StepSizeSearchEnabled = options.StepSizeSearchEnabled;
+            obj.StepSizeSearchEnabled = options.StepSizeSearchEnabled && ~analytic;
             obj.IncludeConfiguredStep = options.IncludeConfiguredStep;
             obj.MaxStepSizeCandidates = options.MaxStepSizeCandidates;
             obj.StepSizeCandidates = options.StepSizeCandidates;
 
         end % constructor
+
+        function obj = withoutBetaVerification(obj)
+            % The independent certificate applies to the base fit. Refits
+            % for confidence intervals keep the numerical search alone.
+
+            obj.BetaVerificationNodes = 0;
+
+        end % withoutBetaVerification
 
         function stepSizes = finiteDifferenceStepSizes(obj)
 

@@ -27,10 +27,7 @@ classdef ExperimentEditService < handle
             result = openmebius.application.experiment.ExperimentEditResult( ...
                 Experiments = experiments, ...
                 Batch = batch, ...
-                Messages = [
-                "Experimental data updated."
-                "Experimental data saved successfully."
-                ]);
+                Messages = "Experiment info updated.");
 
         end % saveInfo
 
@@ -63,7 +60,6 @@ classdef ExperimentEditService < handle
                 Messages = [
                 "Uptake table updated."
                 "Tracer table updated."
-                "Experimental data saved successfully."
                 ]);
 
         end % saveTracer

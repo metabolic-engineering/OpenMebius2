@@ -14,6 +14,11 @@ classdef BatchConfig
             config.initialFlux.freeEffluxSeedSigmaMultiplier = 3;
             config.perturbateEfflux = false;
             config.algorithm = 'sqp';
+            config.beta.maxNodes = 255;
+            config.beta.verificationNodes = 0;
+            config.beta.maxSeconds = 60;
+            config.beta.absoluteGap = 1e-6;
+            config.beta.relativeGap = 1e-4;
             config.largeScale = false;
             config.fluxLB = -1000;
             config.fluxUB = 1000;
@@ -114,13 +119,46 @@ classdef BatchConfig
             config.suggestionTableVarNames = string([]);
 
             config.isINSTMFA = false;
-            config.INSTMFA = struct;
+            config.INSTMFA = openmebius.domain.batch.BatchConfig.instSolverDefaults();
             config.INSTMFA.poolMetabolite = string([]);
             config.INSTMFA.poolSize = [];
             config.INSTMFA.timePointsExpName = string([]);
             config.INSTMFA.timePoints = [];
-
         end % defaultConfig
+
+        function values = instSolverDefaults()
+            values = struct( ...
+                'maxFunctionEvaluations', 1000000, 'maxIterations', 2000, ...
+                'functionTolerance', 1e-6, 'stepTolerance', 1e-10, ...
+                'optimalityTolerance', 1e-8, 'constraintTolerance', 1e-8, ...
+                'rejectWorseThanInitial', true, 'objectiveIncreaseTolerance', 1e-6, ...
+                'integrationTolerance', 1e-6, 'maxIntegrationSteps', 16384, ...
+                'maxRefinementLevels', 24, 'referenceRelativeTolerance', 1e-9, ...
+                'referenceAbsoluteTolerance', 1e-12, 'maxStepAttempts', 12, ...
+                'maxKrylovDirections', 20, 'collocationSteps', 4);
+        end
+
+        function values = instSolverOptions(config, forGrid)
+            % Only solver fields can be overridden, never pools or measurements.
+            import openmebius.domain.batch.BatchConfig
+            values = BatchConfig.legacyInstDefaults(config,BatchConfig.instSolverDefaults());
+            overrides = struct();
+            if nargin > 1 && forGrid && isfield(config,'CIConf') && ...
+                    isfield(config.CIConf,'grid') && isfield(config.CIConf.grid,'instOptions')
+                overrides = config.CIConf.grid.instOptions;
+            end
+            for name = string(fieldnames(values))'
+                if isfield(overrides,name)
+                    values.(name) = overrides.(name);
+                elseif isfield(config,'INSTMFA') && isfield(config.INSTMFA,name)
+                    values.(name) = config.INSTMFA.(name);
+                end
+            end
+            reject = values.rejectWorseThanInitial;
+            if ischar(reject) || isstring(reject)
+                values.rejectWorseThanInitial = ismember(lower(string(reject)),["true","1","yes","on"]);
+            end
+        end
 
         function config = normalize(config, baseConfig)
 
@@ -137,6 +175,10 @@ classdef BatchConfig
             baseConfig = ...
                 openmebius.domain.batch.BatchConfig ...
                 .migrateGridModes(baseConfig);
+            if isfield(baseConfig,'INSTMFA')
+                baseConfig.INSTMFA = openmebius.domain.batch.BatchConfig ...
+                    .legacyInstDefaults(config,baseConfig.INSTMFA);
+            end
             config = openmebius.domain.batch.BatchConfig.fillMissingFields( ...
                 config, ...
                 baseConfig);
@@ -186,7 +228,20 @@ classdef BatchConfig
             BatchConfig.mustBeKnownMember( ...
                 config, ...
                 'algorithm', ...
-                ["sqp", "sqp-legacy", "ipms", "interior-point", "interior point"]);
+                ["sqp", "sqp-legacy", "ipms", "interior-point", "interior point", "beta", ...
+                "inst-fisher", "inst-adjoint", "inst-collocation"]);
+            if isfield(config, 'beta')
+                BatchConfig.mustBePositiveInteger(config, 'beta.maxNodes');
+                if isfield(config.beta,'verificationNodes')
+                    BatchConfig.mustBeNonnegativeInteger(config, 'beta.verificationNodes');
+                end
+                BatchConfig.mustBePositiveNumber(config, 'beta.maxSeconds');
+                BatchConfig.mustBeNonnegativeNumber(config, 'beta.absoluteGap');
+                BatchConfig.mustBeNonnegativeNumber(config, 'beta.relativeGap');
+                if isfield(config.beta,'localStarts')
+                    BatchConfig.mustBeNonnegativeInteger(config, 'beta.localStarts');
+                end
+            end
             BatchConfig.mustBeFiniteNumber(config, 'fluxLB');
             BatchConfig.mustBeFiniteNumber(config, 'fluxUB');
 
@@ -212,6 +267,18 @@ classdef BatchConfig
             BatchConfig.mustBeLogical(config, 'isSelectMSFragment');
             BatchConfig.mustBeLogical(config, 'isCalcCI');
             BatchConfig.mustBeLogical(config, 'isINSTMFA');
+            if startsWith(lower(string(config.algorithm)), "inst-") && ...
+                    (~config.isINSTMFA || config.suggestNextFlux || ...
+                    (config.isCalcCI && ~strcmpi(config.CIConf.algorithm, 'Grid search')))
+                error("OpenMebius2:INST:UnsupportedMode", ...
+                    "Enable INST-MFA and disable tracer suggestions. " + ...
+                    "For confidence intervals, select Grid search.");
+            end
+            if strcmpi(config.algorithm, 'beta') && (config.isINSTMFA || config.suggestNextFlux)
+                error("OpenMebius2:BatchConfig:UnsupportedBetaMode", ...
+                    "Beta supports steady-state fitting with Grid search or " + ...
+                    "Monte Carlo intervals. Disable INST-MFA and tracer suggestions.");
+            end
             BatchConfig.mustBeKnownMember( ...
                 config, ...
                 'status', ...
@@ -264,6 +331,22 @@ classdef BatchConfig
     end % methods
 
     methods (Static, Access = private)
+
+        function values = legacyInstDefaults(config,values)
+            % Old batches shared these eight options with fmincon. Fill only
+            % missing INST fields so subsequent edits remain independent.
+            if ~isfield(config,'fmincon') || ~isstruct(config.fmincon) || ~isscalar(config.fmincon)
+                return
+            end
+            for name = ["maxFunctionEvaluations","maxIterations","functionTolerance", ...
+                    "stepTolerance","optimalityTolerance","constraintTolerance", ...
+                    "rejectWorseThanInitial","objectiveIncreaseTolerance"]
+                if isfield(config.fmincon,name) && ...
+                        (~isfield(config,'INSTMFA') || ~isfield(config.INSTMFA,name))
+                    values.(name) = config.fmincon.(name);
+                end
+            end
+        end
 
         function validateInitialFlux(config)
 
@@ -629,6 +712,16 @@ classdef BatchConfig
             BatchConfig.mustBeStruct(config, 'INSTMFA');
 
             instMFAConfig = config.INSTMFA;
+            BatchConfig.validateInstSolverOptions(instMFAConfig);
+            if isfield(config.CIConf.grid,'instOptions')
+                BatchConfig.mustBeStruct(config,'CIConf.grid.instOptions');
+                overrides = config.CIConf.grid.instOptions;
+                if ~all(ismember(fieldnames(overrides),fieldnames(BatchConfig.instSolverDefaults())))
+                    error("OpenMebius2:BatchConfig:InvalidInstGridOption", ...
+                        "Grid search overrides can only contain INST solver options.");
+                end
+                BatchConfig.validateInstSolverOptions(overrides);
+            end
 
             if ~isempty(instMFAConfig.poolSize) && ...
                     ~(isnumeric(instMFAConfig.poolSize) && ...
@@ -649,6 +742,34 @@ classdef BatchConfig
             end
 
         end % validateINSTMFA
+
+        function validateInstSolverOptions(values)
+            import openmebius.domain.batch.BatchConfig
+            for name = ["maxFunctionEvaluations","maxIterations","maxIntegrationSteps", ...
+                    "maxRefinementLevels","maxStepAttempts","maxKrylovDirections","collocationSteps"]
+                if isfield(values,name)
+                    BatchConfig.mustBePositiveInteger(values,name);
+                end
+            end
+            if isfield(values,'maxRefinementLevels') && values.maxRefinementLevels < 2
+                error("OpenMebius2:BatchConfig:InvalidRefinementLevels", ...
+                    "INST integration needs at least two refinement levels to compare trajectories.");
+            end
+            for name = ["integrationTolerance","referenceRelativeTolerance","referenceAbsoluteTolerance"]
+                if isfield(values,name)
+                    BatchConfig.mustBePositiveNumber(values,name);
+                end
+            end
+            for name = ["functionTolerance","stepTolerance","optimalityTolerance", ...
+                    "constraintTolerance","objectiveIncreaseTolerance"]
+                if isfield(values,name)
+                    BatchConfig.mustBeNonnegativeNumber(values,name);
+                end
+            end
+            if isfield(values,'rejectWorseThanInitial')
+                BatchConfig.mustBeLogical(values,'rejectWorseThanInitial');
+            end
+        end
 
         function mustBeStruct(config, fieldPath)
 

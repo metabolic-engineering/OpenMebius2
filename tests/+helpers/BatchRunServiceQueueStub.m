@@ -54,6 +54,8 @@ classdef BatchRunServiceQueueStub < handle
         function result = toResult(status)
 
             switch lower(strtrim(string(status)))
+                case "throw"
+                    error("Test:RunFailed", "Run failed.");
                 case "finished"
                     result = openmebius.application.batch ...
                         .BatchExecutionResult(true);

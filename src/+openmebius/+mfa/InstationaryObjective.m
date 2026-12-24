@@ -92,15 +92,20 @@ classdef InstationaryObjective
                 flux (:, 1) double
             end
 
-            predictedMDV = obj.predictFlux(flux);
+            residual = obj.residuals(flux,obj.predictFlux(flux));
+            rss = sum(residual.^2);
+
+        end % evaluateFlux
+
+        function residual = residuals(obj,flux,predictedMDV)
+            % Mask before vectorizing. The efflux measurements contribute
+            % once per experiment, independent of the time grid.
             residual = ...
                 (predictedMDV(obj.FragmentMask, :) - ...
                 obj.ExperimentalMDV(obj.FragmentMask, :)) ./ ...
                 obj.MeasurementStandardDeviation;
-            rss = sum(residual .^ 2, "all");
-            rss = rss + obj.EffluxPenalty.evaluate(flux);
-
-        end % evaluateFlux
+            residual = [residual(:);obj.EffluxPenalty.residuals(flux)];
+        end
 
         function mdv = predictFlux(obj, flux)
 

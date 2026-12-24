@@ -164,7 +164,7 @@ classdef ResultRangePlotService < handle
             if isempty(batchIDs)
                 error( ...
                     "OpenMebius2:ResultRangePlot:SelectionRequired", ...
-                    "Please select at least one result to plot ranges.");
+                    "Select at least one result to plot ranges.");
             end
 
             if numel(batchIDs) ~= numel(batchNames)

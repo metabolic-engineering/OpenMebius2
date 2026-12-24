@@ -99,7 +99,7 @@ classdef InheritedResultRepository
             end
             [ok, message] = movefile(temporary, file);
             if ~ok
-                error('OpenMebius2:Inheritance:SaveFailed', '%s', message);
+                error('OpenMebius2:Inheritance:SaveFailed', '%s', strtrim(message));
             end
         end
 
@@ -146,7 +146,9 @@ classdef InheritedResultRepository
 
     methods (Static)
         function validateInputs(snapshot, config, provenance)
-            expected = snapshot.Config;
+            % Existing MAT snapshots predate the separate INST solver fields.
+            % Apply the same defaults as the batch JSON reader before comparing.
+            expected = openmebius.domain.batch.BatchConfig.normalize(snapshot.Config);
             expected.inheritedFrom = config.inheritedFrom;
             expected.status = config.status;
             expected.deleteResultFile = config.deleteResultFile;

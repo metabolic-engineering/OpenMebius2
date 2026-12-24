@@ -10,6 +10,19 @@ classdef ResultTableBuilderTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function timeCourseUsesOneFragmentMaskAcrossTimes(testCase)
+            data.RSSIdx = 1;
+            data.MDVExp = [0.25 0.4;0.75 0.6];
+            data.MDVExpName = ["f";"f"];
+            data.MDVFragMask = [true;false];
+            data.fluxResult0001.MDV = [0.2 0.5;0.8 0.5];
+            [result,message] = openmebius.application.result.ResultTableBuilder().fluxDetailed(data);
+            testCase.verifyEqual(message,"");
+            testCase.verifyEqual(result.Estimated_2,[0.5;0.5]);
+            testCase.verifyEqual(result{1,[5 8]},[25 100],AbsTol=1e-10);
+            testCase.verifyTrue(all(isnan(result{2,[5 8]})));
+        end
+
 
         function buildsOverviewAndRelativeValues(testCase)
             builder = openmebius.application.result.ResultTableBuilder();

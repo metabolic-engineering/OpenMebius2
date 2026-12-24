@@ -23,6 +23,27 @@ classdef MFAInheritedResultWorkflowTest < matlab.unittest.TestCase
             testCase.verifyEqual(session.Result.fluxResult0001.time, int32(125));
         end
 
+        function betaIntervalRefitsUseOneWayRateProblem(testCase)
+            % FVA stores signed half-intervals. One-way Beta rates cannot
+            % be negative, so interval refits need the directional problem.
+            settings = struct( ...
+                "generic", openmebius.application.analysis.MFAAnalysisSettings(), ...
+                "beta", openmebius.application.analysis.MFAAnalysisSettings( ...
+                InitialFluxSettings = openmebius.mfa.InitialFluxSettings( ...
+                IterationCount = 1, BetaFluxLimits = [-10 10])));
+            expected = struct("generic", [-2; 0], "beta", [0; 0]);
+            for name = ["generic", "beta"]
+                [workflow, ~, context, session, ~, data] = testCase.fixture();
+                data.fluxVariability.fluxLB = [-2; 0];
+                result = workflow.run(helpers.InheritedModelStub(), [], 1, ...
+                    settings.(name), context, session, 'bat_new', data);
+                testCase.verifyFalse(result.IsError);
+                testCase.verifyEqual(context.InitialResult.Problem.LowerBounds, ...
+                    expected.(name), name);
+                testCase.verifyEqual(context.LowerBounds, [-2; 0]);
+            end
+        end
+
         function changedMeasurementsCannotReuseOptimization(testCase)
             [workflow, ~, context, session, settings, data] = testCase.fixture();
             data.MDVExp(1) = 0.5;

@@ -5,6 +5,10 @@ classdef RunConfigViewModel
         Iteration (1, 1) double = 30
         InitialFluxMaxTime (1, 1) double = 600
         Algorithm (1, 1) string = "SQP"
+        InstOptions (1, 1) struct = openmebius.domain.batch.BatchConfig.instSolverDefaults()
+        InstRefitOptions (1, 1) struct = struct()
+        Beta (1, 1) struct = struct("maxNodes", 255, "maxSeconds", 60, ...
+            "absoluteGap", 1e-6, "relativeGap", 1e-4, "verificationNodes", 0)
         LargeScale (1, 1) logical = false
         FluxLowerBound (1, 1) double = -1000
         FluxUpperBound (1, 1) double = 1000

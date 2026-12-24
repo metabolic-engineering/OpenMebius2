@@ -15,6 +15,36 @@ classdef BatchJsonRepositoryTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function instOptionsAndGridOverridesSurviveJsonRoundTrip(testCase)
+            cfg = openmebius.domain.batch.BatchConfig.defaultConfig();
+            cfg.isINSTMFA = true;
+            cfg.isCalcCI = true;
+            cfg.CIConf.algorithm = 'Grid search';
+            cfg.algorithm = 'inst-collocation';
+            cfg.inheritedFrom = 'bat_source';
+            cfg.INSTMFA.integrationTolerance = 1e-9;
+            cfg.INSTMFA.maxRefinementLevels = 27;
+            cfg.INSTMFA.constraintTolerance = 1e-7;
+            cfg.CIConf.grid.instOptions = struct('maxIntegrationSteps',65536,'collocationSteps',6);
+            collection = openmebius.domain.batch.BatchCollection( ...
+                openmebius.infrastructure.batch.BatchJsonMapper.emptyTable());
+            collection.add('Inherited',{["exp-a","exp-b"]},'',cfg);
+            json = openmebius.infrastructure.batch.BatchJsonMapper.toJsonData(collection.toTable());
+            restored = openmebius.infrastructure.batch.BatchJsonMapper.toTable(jsondecode(jsonencode(json)));
+            testCase.verifyEqual(restored.config.CIConf.grid.instOptions,cfg.CIConf.grid.instOptions);
+            original = openmebius.application.analysis.SteadyStateOptionsMapper.fromBatchConfig(restored.config);
+            grid = openmebius.application.analysis.MFAConfidenceIntervalRunSettingsMapper ...
+                .fromBatchConfig(restored.config);
+            refit = grid.IterationSettings.SolverOptions;
+            testCase.verifyEqual(original.InstMaxIntegrationSteps,16384);
+            testCase.verifyEqual(original.InstCollocationSteps,4);
+            testCase.verifyEqual(refit.InstMaxIntegrationSteps,65536);
+            testCase.verifyEqual(refit.InstMaxRefinementLevels,27);
+            testCase.verifyEqual(refit.InstCollocationSteps,6);
+            testCase.verifyEqual(refit.InstTolerance,1e-9);
+            testCase.verifyEqual(refit.ConstraintTolerance,1e-7);
+        end
+
         function inheritanceAndGridParallelismSurviveJsonRoundTrip(testCase)
             config = openmebius.domain.batch.BatchConfig.defaultConfig();
             config.inheritedFrom = 'bat_source';
