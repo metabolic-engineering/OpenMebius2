@@ -29,11 +29,8 @@ classdef ProjectValidationService
                 readyIDs(end + 1, 1) = batches.id(i); %#ok<AGROW>
                 try
                     openmebius.domain.batch.BatchConfig.validate(config);
-                    if config.isINSTMFA
-                        error("OpenMebius2:API:UnsupportedAnalysis", ...
-                            "This API currently supports steady-state MFA only.");
-                    end
                     selected = string(batches.exp{i});
+                    openmebius.application.project.ProjectValidationService.checkTimeCourse(config,selected);
                     if isempty(selected) || any(~ismember(selected, names))
                         error("OpenMebius2:API:UnknownExperiment", ...
                             "Batch references missing experiment workbooks.");
@@ -48,6 +45,32 @@ classdef ProjectValidationService
             end
             report = struct('IsValid', isempty(errors), 'Errors', errors, ...
                 'Warnings', warnings, 'ReadyBatchIDs', readyIDs);
+        end
+    end
+
+    methods (Static)
+        function config = checkTimeCourse(config,names)
+            if ~config.isINSTMFA
+                return
+            end
+            if ~startsWith(lower(string(config.algorithm)),"inst-")
+                error("OpenMebius2:API:UnsupportedAnalysis", ...
+                    "Select inst-fisher, inst-adjoint or inst-collocation for an INST-MFA batch.");
+            end
+            inst = config.INSTMFA;
+            names = string(names(:));
+            if isempty(inst.timePointsExpName)
+                inst.timePointsExpName = names;
+            end
+            if numel(inst.timePoints)~=numel(names) || numel(names)<2 || ...
+                    any(diff(inst.timePoints(:))<=0) || ~isequal(string(inst.timePointsExpName(:)),names)
+                error("OpenMebius2:API:TimeOrder", ...
+                    "Specify a strictly increasing time for each experiment in selection order.");
+            end
+            if isempty(inst.poolSize) || any(inst.poolSize(:)<=0)
+                error("OpenMebius2:API:PoolSizes","Supply positive pool sizes for INST-MFA.");
+            end
+            config.INSTMFA = inst;
         end
     end
 end

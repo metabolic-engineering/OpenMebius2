@@ -127,13 +127,10 @@ classdef ReportGenerationService < handle
 
         function messages = createMessages(outputPath)
 
-            messages = "Report generated successfully.";
+            messages = strings(0, 1);
 
             if outputPath ~= ""
-                messages = [
-                    messages
-                    "Report output: " + outputPath
-                    ];
+                messages = "Report output: " + outputPath;
             end
 
         end

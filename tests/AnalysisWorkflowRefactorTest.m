@@ -386,15 +386,25 @@ classdef AnalysisWorkflowRefactorTest < matlab.unittest.TestCase
                 .FluxAnalysisComposition(RuntimeFactory = factory);
             input = helpers.FluxAnalysisInputStub();
             observer = helpers.AnalysisNotificationObserverStub();
+            messages = helpers.AnalysisNotificationObserverStub();
             analysis = openmebius.application.analysis.MFAAnalysisRun( ...
                 input, input, 1, ...
                 struct(iteration = 1, isINSTMFA = false), ...
                 resultDirectory, "run-1", [], ...
                 Composition = composition, ...
+                MessageReporter = @(message) messages.publish(message), ...
                 ResultReporter = @(result) observer.publish(result));
 
             analysis.calculateFluxDistribution();
 
+            testCase.verifyEqual(messages.LastEvent.Level, "info");
+            testCase.verifyEqual(messages.LastEvent.Code, "analysis.fit");
+            testCase.verifyEqual(messages.LastEvent.Context.BatchID, "run-1");
+            testCase.verifySubstring(messages.LastEvent.Text, "RSS 4 (");
+            workflow.invokeCallback("ProgressReporter", 1, 3);
+            testCase.verifyEqual(messages.LastEvent.Code, "analysis.phase");
+            testCase.verifyEqual(messages.LastEvent.Context.BatchID, "run-1");
+            testCase.verifyEqual(messages.LastEvent.Text, "Fit 1/3");
             testCase.verifyEqual(workflow.CallCount, 1);
             testCase.verifyEqual(observer.EventCount, 1);
             eventData = openmebius.presentation.result ...
@@ -455,10 +465,12 @@ classdef AnalysisWorkflowRefactorTest < matlab.unittest.TestCase
                 .FluxAnalysisComposition( ...
                 ConfidenceIntervalApplicationWorkflow = workflow);
             progress = helpers.AnalysisProgressRecorder();
+            messages = helpers.AnalysisNotificationObserverStub();
             analysis = openmebius.application.analysis.MFAAnalysisRun( ...
                 input, input, 1, struct, resultDirectory, ...
                 "unit-test", [], ...
                 Composition = composition, ...
+                MessageReporter = @(message) messages.publish(message), ...
                 ProgressReporter = @(phase, completed, total) ...
                 progress.record(phase, completed, total));
 
@@ -468,6 +480,10 @@ classdef AnalysisWorkflowRefactorTest < matlab.unittest.TestCase
             testCase.verifyEqual(progress.Completed, 2);
             testCase.verifyEqual(progress.Total, 4);
             testCase.verifyEqual(progress.Phase, "monte-carlo");
+            testCase.verifyEqual(messages.LastEvent.Level, "info");
+            testCase.verifyEqual(messages.LastEvent.Code, "analysis.phase");
+            testCase.verifyEqual(messages.LastEvent.Context.BatchID, "unit-test");
+            testCase.verifyEqual(messages.LastEvent.Text, "Monte Carlo 2/4");
 
         end
 
@@ -725,13 +741,15 @@ classdef AnalysisWorkflowRefactorTest < matlab.unittest.TestCase
                 observer.Levels == "error");
             testCase.verifyTrue(result.IsError);
             testCase.verifyNumElements(errorMessages, 1);
+            testCase.verifyEqual(errorMessages, result.ErrorMessage);
+            details = observer.Messages(observer.Levels == "debug");
             testCase.verifySubstring( ...
-                errorMessages(1), ...
+                details, ...
                 "[OpenMebius2:MonteCarloCI:MethodNotImplemented]");
             testCase.verifySubstring( ...
-                errorMessages(1), ...
+                details, ...
                 "MonteCarloConfidenceIntervalSolver.validateInputs");
-            testCase.verifySubstring(errorMessages(1), "line ");
+            testCase.verifySubstring(details, "line ");
 
         end
 
@@ -739,11 +757,14 @@ classdef AnalysisWorkflowRefactorTest < matlab.unittest.TestCase
                 testCase)
 
             workflow = openmebius.mfa.ConfidenceIntervalWorkflow();
+            observer = helpers.AnalysisMessageObserverStub();
             result = workflow.run( ...
                 openmebius.mfa.ConfidenceIntervalSettings(), ...
                 [], [], false, [], [], zeros(0, 2), ...
-                @(~, ~) []);
+                @(~, ~) [], MessageReporter = ...
+                @(level, message) observer.report(level, message));
 
+            testCase.verifyEmpty(observer.Messages);
             testCase.verifyFalse(result.IsCalculated);
             testCase.verifyFalse(result.IsError);
             testCase.verifyEmpty(result.LowerBounds);

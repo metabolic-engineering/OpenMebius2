@@ -40,6 +40,24 @@ classdef ProjectPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual(viewModel.Session, result.Session);
             testCase.verifyEqual(viewModel.Artifacts, result.Artifacts);
             testCase.verifyEqual(messages, "Completed.");
+            testCase.verifyEqual(viewModel.Notifications{1}.Level, "info");
+
+        end
+
+        function restoredBatchesAreVisibleOnOpen(testCase)
+
+            presenter = openmebius.presentation.project.ProjectPresenter();
+            artifacts = openmebius.application.project.ProjectArtifacts( ...
+                Model = [], Experiments = [], Batch = [], Result = [], ...
+                RecoveredBatchIDs = ["batch1"; "batch2"]);
+            result = ProjectPresenterTest.operationResult(Artifacts = artifacts);
+            outcome = openmebius.application.project ...
+                .ProjectOperationOutcome(true, Result = result);
+
+            viewModel = presenter.presentOpenOutcome(outcome);
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
+            testCase.verifyEqual(viewModel.Notifications{end}.Message, ...
+                "Batches restored from results: 2");
 
         end
 
@@ -72,6 +90,8 @@ classdef ProjectPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual(viewModel.ArtifactMode, "");
             testCase.verifyEqual(viewModel.Session, result.Session);
             testCase.verifyEmpty(viewModel.Artifacts);
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
+            testCase.verifyEqual(viewModel.Notifications{end}.Message, "Project saved.");
 
         end
 
@@ -88,6 +108,7 @@ classdef ProjectPresenterTest < matlab.unittest.TestCase
             testCase.verifyEmpty(viewModel.Artifacts);
             testCase.verifyEqual( ...
                 viewModel.Notifications{1}.Message, "Completed.");
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
 
         end
 

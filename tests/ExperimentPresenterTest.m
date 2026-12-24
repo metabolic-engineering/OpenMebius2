@@ -65,7 +65,8 @@ classdef ExperimentPresenterTest < matlab.unittest.TestCase
 
             presenter = openmebius.presentation.experiment ...
                 .ExperimentPresenter();
-            result = struct("Messages", ["Tables updated."; "MDV updated."]);
+            result = struct("Messages", ["Tables updated."; "MDV updated."], ...
+                "Warnings", strings(0, 1));
             outcome = openmebius.application.experiment ...
                 .ExperimentCalculationOutcome( ...
                 true, Result = result);
@@ -77,7 +78,26 @@ classdef ExperimentPresenterTest < matlab.unittest.TestCase
                 viewModel.Notifications);
             testCase.verifyEqual(viewModel.SectionStatus, "finished");
             testCase.verifyEqual( ...
-                messages, ["Tables updated."; "MDV updated."]);
+                messages, ["Tables updated."; "MDV updated."; "MDV calculated."]);
+            testCase.verifyEqual(viewModel.Notifications{1}.Level, "info");
+            testCase.verifyEqual(viewModel.Notifications{2}.Level, "info");
+            testCase.verifyEqual(viewModel.Notifications{3}.Level, "info");
+
+        end
+
+        function summarizesMDVWarnings(testCase)
+
+            presenter = openmebius.presentation.experiment.ExperimentPresenter();
+            result = struct("Messages", strings(0, 1), ...
+                "Warnings", ["Missing enrichment."; "Check OD."]);
+            outcome = openmebius.application.experiment ...
+                .ExperimentCalculationOutcome(true, Result = result);
+            viewModel = presenter.presentCalculationOutcome(outcome);
+
+            testCase.verifyNumElements(viewModel.Notifications, 1);
+            testCase.verifyEqual(viewModel.Notifications{1}.Level, "warning");
+            testCase.verifyEqual(viewModel.Notifications{1}.Message, ...
+                "Missing enrichment. (+1 more)");
 
         end
 
@@ -119,11 +139,9 @@ classdef ExperimentPresenterTest < matlab.unittest.TestCase
                 .ExperimentPresenter();
 
             viewModel = presenter.presentFileImportCanceled();
-            notification = viewModel.Notifications{1};
 
             testCase.verifyEqual(viewModel.SectionStatus, "");
-            testCase.verifyEqual(notification.Level, "warning");
-            testCase.verifyEqual(notification.Message, "No file selected.");
+            testCase.verifyEmpty(viewModel.Notifications);
 
         end
 
@@ -131,7 +149,8 @@ classdef ExperimentPresenterTest < matlab.unittest.TestCase
 
             presenter = openmebius.presentation.experiment ...
                 .ExperimentPresenter();
-            result = struct("Messages", ["Copied."; "Reloaded."]);
+            result = struct("Messages", ["Copied."; "Reloaded."], ...
+                "ImportedFiles", "sample.xlsx", "SkippedFiles", strings(0, 1));
             outcome = openmebius.application.experiment ...
                 .ExperimentImportOutcome( ...
                 true, Result = result);
@@ -146,7 +165,24 @@ classdef ExperimentPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual( ...
                 messages, ...
                 ["Copied."; "Reloaded."; ...
-                "Experimental data imported successfully."]);
+                "Experiment files imported: 1"]);
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
+
+        end
+
+        function skippedImportsRemainVisible(testCase)
+
+            presenter = openmebius.presentation.experiment.ExperimentPresenter();
+            result = struct("Messages", "File already exists: a.xlsx", ...
+                "ImportedFiles", strings(0, 1), "SkippedFiles", "a.xlsx");
+            outcome = openmebius.application.experiment ...
+                .ExperimentImportOutcome(true, Result = result);
+            viewModel = presenter.presentFileImportOutcome(outcome);
+            testCase.verifyEqual(viewModel.Notifications{1}.Level, "info");
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
+            testCase.verifyEqual(viewModel.Notifications{end}.Code, "presentation.summary");
+            testCase.verifySubstring(viewModel.Notifications{end}.Message, ...
+                "imported: 0, skipped: 1");
 
         end
 
@@ -198,7 +234,9 @@ classdef ExperimentPresenterTest < matlab.unittest.TestCase
                 viewModel.Notifications);
 
             testCase.verifyEqual(viewModel.SectionStatus, "finished");
-            testCase.verifyEqual(messages, ["Updated."; "Saved."]);
+            testCase.verifyEqual(messages, ...
+                ["Updated."; "Saved."; "Experiment data saved."]);
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
 
         end
 

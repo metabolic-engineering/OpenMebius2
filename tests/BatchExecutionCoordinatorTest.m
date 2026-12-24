@@ -55,8 +55,8 @@ classdef BatchExecutionCoordinatorTest < matlab.unittest.TestCase
                 @(value) value.rate, recorder.Progress);
             testCase.verifyEqual( ...
                 progressStatuses, ...
-                ["question"; "error"; "finished"]);
-            testCase.verifyEqual(progressRates, [0; 0.5; 1]);
+                ["question"; "running"; "error"; "running"; "finished"]);
+            testCase.verifyEqual(progressRates, [0; 0; 0.5; 0.5; 1]);
             testCase.verifyEqual( ...
                 string(updatedTable.config(1).status), "finished");
             testCase.verifyEqual( ...
@@ -91,10 +91,27 @@ classdef BatchExecutionCoordinatorTest < matlab.unittest.TestCase
 
             testCase.verifyTrue(result.isCanceled());
             testCase.verifyEqual(runService.CallCount, 1);
-            testCase.verifyEmpty(recorder.Progress);
+            testCase.verifyEqual(cellfun(@(p) p.status, recorder.Progress), ...
+                ["running"; "canceled"]);
+            testCase.verifyEqual(recorder.Progress{2}.rate, 0);
             testCase.verifyEmpty(recorder.Checkpoints);
             testCase.verifyEqual( ...
                 string(updatedTable.config(1).status), "ready");
+
+        end
+
+        function reportsFailedEntryBeforeRethrowing(testCase)
+
+            batchTable = BatchExecutionCoordinatorTest.batchTable("ready");
+            coordinator = BatchExecutionCoordinatorTest.createCoordinator("throw");
+            recorder = helpers.BatchExecutionRecorder();
+            testCase.verifyError(@() coordinator.run(batchTable, ...
+                struct, struct, BatchExecutionCoordinatorTest.resultLocation(), ...
+                BatchExecutionCoordinatorTest.provenances(batchTable), ...
+                ProgressReporter = @(p) recorder.recordProgress(p)), "Test:RunFailed");
+            testCase.verifyEqual(cellfun(@(p) p.status, recorder.Progress), ...
+                ["running"; "error"]);
+            testCase.verifyEqual(recorder.Progress{2}.id, batchTable.id(1));
 
         end
 
@@ -166,14 +183,16 @@ classdef BatchExecutionCoordinatorTest < matlab.unittest.TestCase
                 ProgressReporter = ...
                 @(progress) recorder.recordProgress(progress));
 
-            testCase.verifyNumElements(recorder.Progress, 2);
-            running = recorder.Progress{1};
+            testCase.verifyNumElements(recorder.Progress, 3);
+            testCase.verifyEqual(recorder.Progress{1}.status, "running");
+            testCase.verifyEqual(recorder.Progress{1}.rate, 0);
+            running = recorder.Progress{2};
             testCase.verifyEqual(string(running.status), "running");
             testCase.verifyEqual(running.rate, 0.25);
             testCase.verifyEqual( ...
                 string(running.message), "Optimization: 1/4");
             testCase.verifyEqual( ...
-                string(recorder.Progress{2}.status), "finished");
+                string(recorder.Progress{3}.status), "finished");
 
         end
 

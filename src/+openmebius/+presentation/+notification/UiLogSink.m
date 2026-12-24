@@ -34,4 +34,21 @@ classdef UiLogSink < handle
 
     end % methods
 
+    methods (Static)
+
+        function lines = formatLines(message)
+
+            text = message.Text;
+            if isfield(message.Context, "BatchID")
+                text = openmebius.presentation.IdentifierFormatter ...
+                    .short(message.Context.BatchID) + "  " + text;
+            end
+
+            lines = openmebius.infrastructure.logging.Logger ...
+                .formatDatedLines(text, message.Level, Timestamp = message.Timestamp);
+
+        end
+
+    end
+
 end % classdef

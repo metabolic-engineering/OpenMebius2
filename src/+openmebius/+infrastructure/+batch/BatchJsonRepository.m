@@ -61,7 +61,7 @@ classdef BatchJsonRepository
 
             batchTable = openmebius.infrastructure.batch.BatchJsonMapper.toTable(batchData, variableNames);
             isError = false;
-            msg = filenameBatch + " is successfully imported.";
+            msg = "Loaded " + filenameBatch;
 
         end % load
 

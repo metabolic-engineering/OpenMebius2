@@ -70,8 +70,7 @@ classdef ExperimentImportService < handle
 
             messages = [
                 options.Messages
-                "Experimental data loaded successfully."
-                "Batch object created successfully."
+                "Experiments loaded from " + experimentLocation.Directory
                 ];
 
             result = openmebius.application.experiment.ExperimentImportResult( ...

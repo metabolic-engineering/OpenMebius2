@@ -9,7 +9,7 @@ classdef SectionStatusStateTest < matlab.unittest.TestCase
 
             testCase.verifyNumElements(rows, 4);
             testCase.verifyTrue(contains(string(rows{1}), ...
-                "Model loaded successfully"));
+                "Model loaded"));
         end
 
         function resetDiscardsPreviousValues(testCase)

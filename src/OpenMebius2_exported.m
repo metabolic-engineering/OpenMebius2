@@ -139,6 +139,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
 
 
+
     properties (Access = public)
 
         typeSimulation (1, 1) string {mustBeMember(typeSimulation, ["MDV", "Flux", "Label"])} = "Flux";
@@ -622,7 +623,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             end
 
             for notificationIndex = 1:numel(viewModel.Notifications)
-                app.publishNotificationpublishNotification( ...
+                app.publishNotification( ...
                     viewModel.Notifications{notificationIndex});
             end
 
@@ -696,13 +697,13 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             % -------------------------------------------------------------
             app.updateStatus("model", "running");
 
-            app.publishMessage("info", "Constructing EMU network...");
+            app.publishMessage("info", "Building EMU network");
 
             loadEMUModel(app)
 
             loadPathway(app)
 
-            app.publishMessage("info", "EMU network was successfully constructed.");
+            app.publishMessage("info", "EMU network ready");
             app.updateStatus("model", "finished");
 
             % -------------------------------------------------------------
@@ -722,7 +723,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             loadBatchTable(app)
 
             app.updateStatus("batch", "finished");
-            app.publishMessage("info", "Batch table loaded successfully.");
+            app.publishMessage("info", "Batch table loaded");
 
             % -------------------------------------------------------------
             % Result UI
@@ -733,11 +734,13 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
             if isempty(app.ResultSubTable.Data)
                 app.updateStatus("result", "init");
-                app.publishMessage("info", "No result files found in the results directory.");
+                app.publishMessage("info", "No results");
             else
                 app.updateStatus("result", "finished");
-                app.publishMessage("info", "Result files loaded successfully.");
+                app.publishMessage("info", "Results loaded");
             end
+
+            app.publishMessage("info", "Project opened.", Code = "presentation.summary");
 
         end % method renderProjectArtifacts
 
@@ -745,7 +748,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
             app.updateStatus("model", "running");
 
-            app.publishMessage("info", "Constructing EMU network...");
+            app.publishMessage("info", "Building EMU network");
 
             pause(0.5)
 
@@ -754,7 +757,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             loadPathway(app)
 
             app.updateStatus("model", "finished");
-            app.publishMessage("info", "New project created and model loaded successfully.");
+            app.publishMessage("info", "Project created.", Code = "presentation.summary");
 
             app.updateStatus("experiment", "init");
             app.updateStatus("batch", "init");
@@ -768,8 +771,6 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 return
             end
 
-            removeStyle(app.RunTable);
-
             app.RunTable.Data = viewModel.Data;
 
             try
@@ -780,6 +781,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             end
 
             if isempty(viewModel.Data)
+                app.applyBatchStyleRules(viewModel.StyleRules);
                 app.RunTable.ColumnName = [];
                 app.RunTable.RowName = [];
                 app.RunTable.ColumnEditable = false;
@@ -1194,6 +1196,15 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             end
 
             switch subPlot.Kind
+
+                case {"beta-bounds", "beta-gap"}
+                    choices = app.SubplottypeDropDown;
+                    labels = choices.Items;
+                    labels(strcmp(choices.ItemsData, 'rss-histogram')) = {'RSS bounds'};
+                    labels(strcmp(choices.ItemsData, 'exitflag-pie')) = {'RSS gap'};
+                    choices.Items = labels;
+                    openmebius.presentation.result.ResultPlotRenderer.beta( ...
+                        app.SubUIAxes, subPlot, subPlot.Kind == "beta-gap");
 
                 case "monte-carlo-ci"
                     app.renderMonteCarloConfidenceInterval(subPlot);
@@ -2393,40 +2404,23 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
         function reportStartupException(app, exception)
 
             try
-                diagnosticText = string(getReport( ...
-                    exception, "extended", "hyperlinks", "off"));
-                text = openmebius.infrastructure.logging.Logger ...
-                    .formatDatedLines(diagnosticText, "error");
-                app.LogTextArea.Value = [app.LogTextArea.Value; text(:)];
-                scroll(app.LogTextArea, "bottom");
-                drawnow limitrate
-            catch
-
-                try
-                    app.LogTextArea.Value = cellstr( ...
-                        "Startup error: " + string(exception.message));
-                catch
-                    % Startup failure reporting must never open a dialog.
+                if isempty(app.NotificationDispatcher)
+                    app.LogTextArea.Value = openmebius.infrastructure.logging.Logger ...
+                        .formatDatedLines( ...
+                        "Startup error: " + string(exception.message), "error");
+                else
+                    app.publishException(exception, Title = "Startup error");
                 end
-
+            catch
+                % Startup may fail before the log view exists.
             end
 
         end % reportStartupException
 
         function renderLogNotification(app, message)
 
-            displayText = message.Text;
-
-            if message.DiagnosticText ~= ""
-                displayText = displayText + newline + ...
-                    message.DiagnosticText;
-            end
-
-            text = openmebius.infrastructure.logging.Logger ...
-                .formatDatedLines( ...
-                displayText, ...
-                message.Level, ...
-                Timestamp = message.Timestamp);
+            text = openmebius.presentation.notification.UiLogSink ...
+                .formatLines(message);
             values = [app.LogTextArea.Value; text(:)];
             maximumLines = 5000;
 
@@ -3244,7 +3238,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             selectedRows = app.selectedTableRows(app.RunTable);
 
             if isempty(selectedRows)
-                app.publishMessage("warning", "Please select a batch to remove.");
+                app.publishMessage("warning", "Select a batch to remove.");
                 return
             end
 
@@ -3284,7 +3278,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
         function inheritSelectedBatches(app)
             selectedRows = app.selectedTableRows(app.RunTable);
             if isempty(selectedRows)
-                app.publishMessage('warning', 'Please select a batch to inherit.');
+                app.publishMessage('warning', 'Select a batch to inherit.');
                 return
             end
             batchData = app.getBatchOperationalData();
@@ -3313,7 +3307,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
             if isempty(selectedRows)
                 app.publishMessage( ...
-                    "warning", "Please select a batch to duplicate.");
+                    "warning", "Select a batch to duplicate.");
                 return
             end
 
@@ -3339,7 +3333,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
             if isempty(selectedRows)
                 app.publishMessage( ...
-                    "warning", "Please select a batch to move.");
+                    "warning", "Select a batch to move.");
                 return
             end
 
@@ -3517,19 +3511,9 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
         %% Private initialization function
         function initializeLogView(app)
 
-            % Initial message
-            app.LogTextArea.Value = ...
-                "--------------------------------------------------------------------------------------------------------------------------------------------------------------" + newline + ...
-                "OpenMebius2 is a MATLAB App for 13C metabolic flux analysis (13C-MFA) and related calculations." + newline + ...
-                "Please load a project directory to start the analysis." + newline + ...
-                "If you are new to OpenMebius2, please see the documentation and examples at tutorial page." + newline + newline + ...
-                "You can use the following resources to try this software:" + newline + ...
-                "- GitHub repository: URL" + newline + ...
-                "- Tutorial page: URL" + newline + ...
-                "- Article: URL" + newline + newline + ...
-                "If you use OpenMebius2 in your scientific work, please consider to cite following publication: " + newline + ...
-                "For more information, please visit URL" + newline + ...
-                "--------------------------------------------------------------------------------------------------------------------------------------------------------------";
+            app.LogTextArea.Value = openmebius.infrastructure.logging.Logger ...
+                .formatDatedMessage( ...
+                "Welcome to OpenMebius2. Open or create a project.", "info");
 
         end % function initializeLogView
 
@@ -3781,7 +3765,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 return
             end
 
-            app.publishMessage("info", "Pathway loaded successfully");
+            app.publishMessage("info", "Pathway loaded");
 
         end % function loadPathway
 
@@ -3799,7 +3783,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             batch = app.ApplicationController.batch();
 
             if isempty(batch) || ~isvalid(batch)
-                msg = "Batch object is not valid.";
+                msg = "Batch data unavailable.";
                 app.publishMessage("error", msg);
                 app.updateStatus("batch", "error");
                 return
@@ -3818,7 +3802,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             result = app.ApplicationController.result();
 
             if isempty(result) || ~isvalid(result)
-                msg = "Result object is not valid.";
+                msg = "Results unavailable.";
                 app.publishMessage("error", msg);
                 app.updateStatus("result", "error");
                 return
@@ -3886,7 +3870,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 case "Comparison"
 
                     if numel(rows) < 2
-                        msg = "Please select at least two results for comparison.";
+                        msg = "Select at least two results to compare.";
                         app.publishMessage("warning", msg);
                         return
                     end
@@ -4565,11 +4549,13 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 progress, ...
                 app.getBatchOperationalData());
 
-            if ~isempty(viewModel.Notification)
-                app.publishNotification(viewModel.Notification);
-            end
+            openmebius.presentation.result.ResultTableRenderer.updateBatchStyle( ...
+                app.RunTable, viewModel.StyleRules, @(key) app.batchStyleFromKey(key));
 
-            app.applyBatchStyleRules(viewModel.StyleRules);
+            if ~isempty(viewModel.Notification)
+                app.publishNotification(viewModel.Notification.toMessage( ...
+                    Context = struct(BatchID = viewModel.BatchId)));
+            end
 
             app.renderBatchProgress(viewModel);
 
@@ -4584,8 +4570,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 [latestVersion, releaseURL] = System.getLatestOpenMebius2Version();
 
                 if System.isVersionNewer(latestVersion, currentVersion)
-                    msg = "A newer OpenMebius2 version is available: " + latestVersion + ...
-                        " (current: " + currentVersion + ").";
+                    msg = "OpenMebius2 " + latestVersion + " is available.";
                     app.publishMessage("warning", msg);
 
                     answer = uiconfirm(app.OpenMebius2UIFigure, ...
@@ -4606,8 +4591,8 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
                 end
 
             catch ME
-                msg = "Unable to check for OpenMebius2 updates: " + string(ME.message);
-                app.publishMessage("warning", msg);
+                app.publishMessage("warning", "Update check failed.", ...
+                    DiagnosticText = string(ME.message));
             end
 
         end % method checkLatestVersionOnStartup
@@ -4889,7 +4874,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
             if isempty(currentProject)
                 app.publishMessage( ...
-                    "error", "No project is currently loaded.");
+                    "error", "No project loaded.");
                 app.refreshPresentation();
                 return
             end
@@ -4951,11 +4936,10 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             try
                 value = app.resolveProjectOpenInput(selectedValue);
             catch exception
-                message = "Selected project path does not exist: " + ...
-                    selectedValue;
+                message = "Invalid project path: " + selectedValue;
                 app.publishMessage( ...
                     "error", ...
-                    message + newline + string(exception.message), ...
+                    message, ...
                     DiagnosticText = string(exception.message));
                 return
             end
@@ -5072,9 +5056,9 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
             if isempty(selection) || size(selection, 1) ~= 1
 
                 if isempty(selection)
-                    message = "Please select an experiment to view MS data.";
+                    message = "Select an experiment to view MS data.";
                 else
-                    message = "Please select only one experiment to view MS data.";
+                    message = "Select one experiment to view MS data.";
                 end
 
                 app.publishMessage("warning", message);
@@ -5088,9 +5072,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
             if ~presenter.hasCalculatedMDV()
                 app.publishMessage("warning", ...
-                    "MDV-derived tables have not been calculated. " + ...
-                    "Press Calculate MDV in the Experiment tab before " + ...
-                "viewing MDV, biomass-corrected MDV or enrichment data.");
+                    "Run Calculate MDV in the Experiment tab first.");
             end
 
             app.closeMSViewApp();
@@ -5617,6 +5599,7 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
 
 
 
+
     % Callbacks that handle component events
     methods (Access = private)
 
@@ -6057,19 +6040,19 @@ classdef OpenMebius2_exported < matlab.apps.AppBase
         function OpenMebius2manualMenuSelected(app, event)
 
             try
-                msg = "Opening the OpenMebius2 manual in your web browser.";
+                msg = "Opening manual";
                 app.publishMessage("info", msg);
                 web('https://github.com/metabolic-engineering/OpenMebius2', '-browser');
-            catch
-                msg = "Unable to open the OpenMebius2 manual. Please check your internet connection.";
-                app.publishMessage("error", msg);
+            catch exception
+                app.publishMessage("error", "Could not open the manual.", ...
+                    DiagnosticText = string(exception.message));
             end
         end
 
         % Menu selected function: AboutOpenMebius2Menu
         function AboutOpenMebius2MenuSelected(app, event)
 
-            msg = "This is a test message";
+            msg = "OpenMebius2 " + System.getCurrentVersion();
 
             app.publishNotification( ...
                 openmebius.presentation.notification.Notification.info( ...

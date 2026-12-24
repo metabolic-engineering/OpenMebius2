@@ -46,6 +46,14 @@ classdef MFAResultCheckpointWriter
             value.RSS = iterationResult.ObjectiveValue;
             value.MDV = iterationResult.MDV;
             value.exitflag = iterationResult.ExitFlag;
+            if isfield(iterationResult.Output, 'betaTrace')
+                value.betaTrace = iterationResult.Output.betaTrace;
+            end
+            if isfield(iterationResult.Output,'certificate') && ~isempty(iterationResult.Output.certificate)
+                c = iterationResult.Output.certificate;
+                value.betaCertificate = [c.lowerBound c.upperBound c.gap c.tolerance ...
+                    c.nodes c.seconds c.witnessVerified c.verified];
+            end
             value.finiteDifferenceStepSize = stepSize;
             value.finiteDifferenceStepSizeCandidates = candidates;
             value.finiteDifferenceStepSizeObjectives = objectives;
@@ -335,6 +343,17 @@ classdef MFAResultCheckpointWriter
                 value.exitflag; ...
                 value.finiteDifferenceStepSize};
             dataTypes = repmat("double", numel(paths), 1);
+
+            if isfield(value, 'betaTrace')
+                paths(end + 1, 1) = basePath + "/betaTrace";
+                values{end + 1, 1} = value.betaTrace;
+                dataTypes(end + 1, 1) = "double";
+            end
+            if isfield(value,'betaCertificate')
+                paths(end + 1, 1) = basePath + "/betaCertificate";
+                values{end + 1, 1} = value.betaCertificate;
+                dataTypes(end + 1, 1) = "double";
+            end
 
             if ~isempty(value.finiteDifferenceStepSizeCandidates)
                 paths = [paths; ...

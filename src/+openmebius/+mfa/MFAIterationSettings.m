@@ -47,6 +47,21 @@ classdef MFAIterationSettings
 
         end % withAnalysisMode
 
+        function settings = withSolverOptions(obj, solverOptions)
+
+            arguments
+                obj (1, 1) openmebius.mfa.MFAIterationSettings
+                solverOptions (1, 1) openmebius.mfa.SteadyStateOptions
+            end
+
+            settings = openmebius.mfa.MFAIterationSettings( ...
+                AnalysisMode = obj.AnalysisMode, ...
+                OptimizationMethod = obj.OptimizationMethod, ...
+                SolverOptions = solverOptions, ...
+                OptionWarnings = obj.OptionWarnings);
+
+        end % withSolverOptions
+
     end % methods
 
 end % classdef

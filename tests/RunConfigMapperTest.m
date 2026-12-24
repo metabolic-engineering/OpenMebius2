@@ -15,6 +15,94 @@ classdef RunConfigMapperTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function instationaryAlgorithmsRoundTrip(testCase)
+            config = openmebius.domain.batch.BatchConfig.defaultConfig();
+            config.iteration = 3;
+            config.isINSTMFA = true;
+            config.INSTMFA.poolMetabolite = "x";
+            config.INSTMFA.poolSize = 1;
+            config.INSTMFA.timePoints = [0;1];
+            config.INSTMFA.timePointsExpName = ["a";"b"];
+            config.INSTMFA.integrationTolerance = 2e-7;
+            config.INSTMFA.collocationSteps = 6;
+            for name = ["inst-fisher","inst-adjoint","inst-collocation"]
+                config.algorithm = char(name);
+                vm = openmebius.presentation.batch.RunConfigMapper.toViewModel(config);
+                saved = openmebius.presentation.batch.RunConfigMapper.fromViewModel(vm,config);
+                testCase.verifyEqual(saved.algorithm,char(name));
+                openmebius.domain.batch.BatchConfig.validate(saved);
+                mapped = openmebius.application.analysis.MFAAnalysisSettingsMapper.tryFromBatchConfig(saved);
+                settings = mapped.Settings;
+                opt = settings.IterationSettings.SolverOptions;
+                testCase.verifyEqual(settings.InitialFluxSettings.IterationCount,3);
+                testCase.verifyEqual(opt.Algorithm,name);
+                testCase.verifyTrue(opt.EnforceFluxBounds);
+                testCase.verifyFalse(opt.StepSizeSearchEnabled);
+                testCase.verifyEqual(opt.InstTolerance,2e-7);
+                testCase.verifyEqual(opt.InstCollocationSteps,6);
+
+                vm.CalculateCI = true;
+                vm.CIAlgorithm = "Grid search";
+                grid = openmebius.presentation.batch.RunConfigMapper.fromViewModel(vm,config);
+                openmebius.domain.batch.BatchConfig.validate(grid);
+                ci = openmebius.application.analysis.MFAConfidenceIntervalRunSettingsMapper ...
+                    .fromBatchConfig(grid);
+                testCase.verifyTrue(ci.ConfidenceIntervalSettings.Enabled);
+                testCase.verifyEqual(ci.ConfidenceIntervalSettings.Method, ...
+                    openmebius.mfa.ConfidenceIntervalMethod.GridSearch);
+                testCase.verifyTrue(ci.IterationSettings.AnalysisMode.isInstationary());
+                testCase.verifyEqual(ci.IterationSettings.SolverOptions.Algorithm,name);
+                grid.CIConf.algorithm = 'Monte Carlo';
+                testCase.verifyError(@() openmebius.domain.batch.BatchConfig.validate(grid), ...
+                    "OpenMebius2:INST:UnsupportedMode");
+                testCase.verifyError(@() openmebius.application.analysis ...
+                    .MFAConfidenceIntervalRunSettingsMapper.fromBatchConfig(grid), ...
+                    "OpenMebius2:INST:UnsupportedMode");
+            end
+            for key = ["isINSTMFA","isCalcCI","suggestNextFlux"]
+                invalid = saved;
+                invalid.(key) = ~invalid.(key);
+                testCase.verifyError(@() openmebius.domain.batch.BatchConfig.validate(invalid), ...
+                    "OpenMebius2:INST:UnsupportedMode");
+            end
+        end
+
+        function betaRoundTripsAndUsesOneBoundedSearch(testCase)
+            config = openmebius.domain.batch.BatchConfig.defaultConfig();
+            vm = openmebius.presentation.batch.RunConfigMapper.toViewModel(config);
+            vm.Algorithm = "Beta version";
+            vm.Beta.maxNodes = 123;
+            vm.Beta.verificationNodes = 41;
+            vm.Beta.absoluteGap = 0.02;
+            saved = openmebius.presentation.batch.RunConfigMapper.fromViewModel(vm, config);
+            testCase.verifyEqual(saved.algorithm, 'beta');
+            restored = openmebius.presentation.batch.RunConfigMapper.toViewModel(saved);
+            testCase.verifyEqual(restored.Algorithm, "Beta version");
+            testCase.verifyEqual(restored.Beta, vm.Beta);
+            mapped = openmebius.application.analysis.MFAAnalysisSettingsMapper.tryFromBatchConfig(saved);
+            settings = mapped.Settings;
+            testCase.verifyFalse(settings.UseParallel);
+            testCase.verifyEqual(settings.InitialFluxSettings.IterationCount, 1);
+            solver = settings.IterationSettings.SolverOptions;
+            testCase.verifyTrue(solver.EnforceFluxBounds);
+            testCase.verifyFalse(solver.StepSizeSearchEnabled);
+            testCase.verifyEqual(solver.BetaMaxNodes, 123);
+            testCase.verifyEqual(solver.BetaVerificationNodes,41);
+            for method = ["Grid search", "Monte Carlo"]
+                interval = saved;
+                interval.CIConf.algorithm = char(method);
+                interval.isCalcCI = true;
+                openmebius.domain.batch.BatchConfig.validate(interval);
+            end
+            testCase.verifyEqual(solver.BetaAbsoluteGap, 0.02);
+            for field = ["isINSTMFA", "suggestNextFlux"]
+                invalid = saved;
+                invalid.(field) = true;
+                testCase.verifyError(@() openmebius.domain.batch.BatchConfig.validate(invalid), ...
+                    "OpenMebius2:BatchConfig:UnsupportedBetaMode");
+            end
+        end
+
         function gridIterationParallelismRoundTripsAndDefaultsOff(testCase)
             config = openmebius.domain.batch.BatchConfig.normalize(struct());
             view = openmebius.presentation.batch.RunConfigMapper.toViewModel(config);

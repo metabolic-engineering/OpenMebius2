@@ -98,7 +98,8 @@ classdef ResultPresenterTest < matlab.unittest.TestCase
                 viewModel.Notifications);
 
             testCase.verifyEqual(viewModel.Report, report);
-            testCase.verifyEqual(messages, ["Generated."; "Opened."]);
+            testCase.verifyEqual(messages, ["Generated."; "Opened."; "Report generated."]);
+            testCase.verifyEqual(viewModel.Notifications{end}.Level, "info");
 
         end
 
@@ -246,7 +247,7 @@ classdef ResultPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual(notification.Level, "warning");
             testCase.verifyEqual( ...
                 notification.Message, ...
-                "Please select a flux to set relative values.");
+                "Select a reference flux.");
 
         end
 

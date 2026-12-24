@@ -37,11 +37,11 @@ classdef MFAIterationReporter
                 settings (1, 1) openmebius.mfa.MFAIterationSettings
             end
 
-            if settings.OptimizationMethod.usesHybridGA()
+            if settings.OptimizationMethod.usesHybridGA() && ...
+                    settings.SolverOptions.Algorithm ~= "beta" && ~startsWith(settings.SolverOptions.Algorithm,"inst-")
                 obj.report( ...
                     "info", ...
-                    "Hybrid GA optimization is temporarily disabled. " + ...
-                    "Using FMINCON only.");
+                    "Hybrid GA disabled. Using FMINCON.");
             end
 
             for iWarning = 1:numel(settings.OptionWarnings)
@@ -60,10 +60,10 @@ classdef MFAIterationReporter
                 options.ElapsedSeconds (1, 1) double = NaN
             end
 
-            subject = "Nonlinear optimization";
+            subject = "MFA fit";
 
             if analysisMode.isInstationary()
-                subject = subject + " for instationary MFA";
+                subject = "INST-MFA fit";
             end
 
             fval = iterationResult.ObjectiveValue;
@@ -80,25 +80,12 @@ classdef MFAIterationReporter
                 return
             end
 
-            elapsedMessage = "";
-
+            message = subject + " RSS " + compose("%.8g", fval);
             if isfinite(options.ElapsedSeconds)
-                elapsedText = compose( ...
-                    "%.2f sec", options.ElapsedSeconds);
-                elapsedMessage = " Elapsed: " + elapsedText + ".";
+                message = message + compose(" (%.2f s)", options.ElapsedSeconds);
             end
 
-            formattedFval = compose("%8.2f", fval);
-
-            if abs(fval) > 99999.99
-                formattedFval = compose("%8s", "Inf");
-            end
-
-            obj.report( ...
-                "info", ...
-                subject + " completed. RSS: " + formattedFval + ...
-                "." + elapsedMessage ...
-                );
+            obj.report("info", message);
 
         end % reportResult
 

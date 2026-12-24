@@ -166,9 +166,9 @@ classdef MFAIterationApplicationWorkflowTest < matlab.unittest.TestCase
             pool = gcp("nocreate");
             testCase.verifyEqual(pool.NumWorkers, expectedWorkers);
             resourceMessage = fixture.Messages.Messages(contains( ...
-                fixture.Messages.Messages, "Optimization resources:"));
+                fixture.Messages.Messages, "Resources: CPU "));
             testCase.verifyTrue(contains( ...
-                resourceMessage, "workers=" + string(expectedWorkers)));
+                resourceMessage, "workers " + string(expectedWorkers) + "/"));
 
         end
 

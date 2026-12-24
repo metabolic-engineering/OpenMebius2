@@ -82,6 +82,21 @@ classdef ModelRepositoryTest < matlab.unittest.TestCase
                 "openmebius.domain.model.EMUNetworkSnapshot");
             testCase.verifyNotEmpty(snapshot.TableEMU);
             testCase.verifyNotEmpty(snapshot.TableEMUReaction);
+            testCase.verifyGreaterThan( ...
+                sum(cellfun(@numel, snapshot.DMBlocks)), ...
+                nnz(snapshot.TableEMUSizeInfo.An));
+
+            % Old MAT caches have no pool-size matrices or DM metadata.
+            legacy = rmfield(snapshot.toStruct(), ["globalCn", "globalCnDiag"]);
+            model.restoreEMUNetwork( ...
+                openmebius.domain.model.EMUNetworkSnapshot(legacy));
+            restored = model.getEMUNetworkSnapshot();
+            testCase.verifyEqual(restored.DMBlocks, snapshot.DMBlocks);
+            testCase.verifyEqual(restored.GlobalCn, snapshot.GlobalCn);
+            testCase.verifyEqual(restored.GlobalCnDiag, snapshot.GlobalCnDiag);
+
+            model.initializeEMUModel();
+            testCase.verifyEmpty(model.getEMUNetworkSnapshot().DMBlocks);
 
         end
 

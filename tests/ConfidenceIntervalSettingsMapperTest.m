@@ -183,7 +183,7 @@ classdef ConfidenceIntervalSettingsMapperTest < matlab.unittest.TestCase
 
         end
 
-        function runSettingsAlwaysUseSteadyStateIterations(testCase)
+        function legacySolversKeepSteadyStateIterations(testCase)
 
             config = openmebius.domain.batch.BatchConfig.defaultConfig();
             config.isINSTMFA = true;

@@ -65,6 +65,14 @@ classdef MonteCarloConfidenceIntervalSettings
 
         end
 
+        function obj = withSingleRun(obj)
+            % Fits each perturbed sample once, for a deterministic solver.
+
+            obj.Procedure = openmebius.mfa ...
+                .MonteCarloOptimizationProcedure.SingleRun;
+
+        end
+
     end
 
     methods (Static, Access = private)

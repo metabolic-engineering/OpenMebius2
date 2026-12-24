@@ -22,12 +22,11 @@ classdef BatchRunPresenterTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(running.SectionStatus, "running");
             testCase.verifyEqual( ...
-                running.Notification.Message, "Batch jobs are running...");
+                running.Notification.Message, "Batch run started.");
+            testCase.verifyEqual(running.Notification.Level, "info");
             testCase.verifyEqual(canceling.SectionStatus, "");
-            testCase.verifyThat( ...
-                canceling.Notification.Message, ...
-                matlab.unittest.constraints.ContainsSubstring( ...
-                "Canceling batch jobs"));
+            testCase.verifyEqual( ...
+                canceling.Notification.Message, "Canceling batch run...");
 
         end
 
@@ -48,7 +47,9 @@ classdef BatchRunPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual(finished.ElapsedTime, elapsedTime);
             testCase.verifyEqual( ...
                 finished.Notification.Message, ...
-                "All batch jobs are completed.");
+                "Batch run finished (00:00:05).");
+            testCase.verifyEqual(finished.Notification.Level, "info");
+            testCase.verifyEqual(canceled.Notification.Level, "info");
             testCase.verifyEqual(canceled.SectionStatus, "finished");
             testCase.verifyEqual(canceled.CompletionStatus, "canceled");
 
@@ -90,6 +91,26 @@ classdef BatchRunPresenterTest < matlab.unittest.TestCase
             testCase.verifyEqual(viewModel.Status, "finished");
             testCase.verifyEqual(viewModel.Rate, 0.5);
             testCase.verifyEqual(viewModel.StyleRules.Rows, 1);
+            testCase.verifyEqual(viewModel.StyleRules.StyleKey, "success");
+            testCase.verifyEqual(viewModel.Notification.Level, "info");
+            testCase.verifyEqual(viewModel.Notification.Code, "batch.status");
+
+        end
+
+        function showsBatchStartAndFailure(testCase)
+
+            presenter = openmebius.presentation.batch.BatchPresenter();
+            currentTable = table(["bat_1"; "bat_2"], 'VariableNames', "ID");
+            progress = struct(id = "bat_2", status = "running", rate = 0);
+            running = presenter.presentProgress(progress, currentTable);
+            testCase.verifyEqual(running.StyleRules.Rows, 2);
+            testCase.verifyEqual(running.StyleRules.StyleKey, "info");
+            testCase.verifyEqual(running.Notification.Level, "info");
+            testCase.verifyEqual(running.Notification.Code, "batch.status");
+            progress.status = "error";
+            failed = presenter.presentProgress(progress, currentTable);
+            testCase.verifyEqual(failed.StyleRules.StyleKey, "error");
+            testCase.verifyEqual(failed.Notification.Level, "error");
 
         end
 

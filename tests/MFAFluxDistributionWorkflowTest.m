@@ -169,7 +169,7 @@ classdef MFAFluxDistributionWorkflowTest < matlab.unittest.TestCase
             testCase.verifyEqual(size(fixture.Session.InitialFluxes, 2), 1);
             testCase.verifyTrue(any(contains( ...
                 fixture.Messages.Messages, ...
-                "Only 1 initial values were available")));
+                "Insufficient starting points. Running 1 of ")));
 
         end
 

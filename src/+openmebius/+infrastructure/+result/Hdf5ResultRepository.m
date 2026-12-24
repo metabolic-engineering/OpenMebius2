@@ -113,6 +113,16 @@ classdef Hdf5ResultRepository < handle
                         filePath, address + "/MDV");
                     data.(fieldName).exitflag = h5read( ...
                         filePath, address + "/exitflag");
+                    if i == 1
+                        trace = obj.readOptionalDataset(filePath, address + "/betaTrace", []);
+                        if ~isempty(trace)
+                            data.(fieldName).betaTrace = trace;
+                        end
+                        certificate = obj.readOptionalDataset(filePath,address + "/betaCertificate",[]);
+                        if ~isempty(certificate)
+                            data.(fieldName).betaCertificate = certificate;
+                        end
+                    end
                     data.(fieldName).time = h5read( ...
                         filePath, address + "/time");
                 end
@@ -270,6 +280,14 @@ classdef Hdf5ResultRepository < handle
             data = struct;
             data.RSS = h5read(filePath, "/RSS");
             data.threshold = h5read(filePath, "/threshold");
+            trace = obj.readOptionalDataset(filePath, "/fluxResult/0001/betaTrace", []);
+            if ~isempty(trace)
+                data.BetaTrace = trace;
+            end
+            certificate = obj.readOptionalDataset(filePath,"/fluxResult/0001/betaCertificate",[]);
+            if ~isempty(certificate)
+                data.BetaCertificate = certificate;
+            end
             if options.IncludeExitFlags
                 data.ExitFlags = obj.readOptimizationExitFlags(filePath);
             end

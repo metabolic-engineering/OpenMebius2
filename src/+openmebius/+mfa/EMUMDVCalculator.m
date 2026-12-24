@@ -3,7 +3,7 @@ classdef EMUMDVCalculator
 
     methods
 
-        function mdv = calculate(obj, snapshot, flux, substrateEMU)
+        function [mdv, xn, yn, an, bn] = calculate(obj, snapshot, flux, substrateEMU)
 
             arguments
                 obj
@@ -13,8 +13,8 @@ classdef EMUMDVCalculator
             end
 
             [an, bn] = obj.substituteAnBn(snapshot, flux);
-            [xn, ~] = obj.substituteXnYn( ...
-                snapshot, substrateEMU, an, bn);
+            [xn, yn] = obj.evaluateXnYn(snapshot, substrateEMU, an, bn, ...
+                snapshot.GlobalXn, snapshot.DMBlocks);
             mdv = openmebius.mfa.EMUMDVCalculator ...
                 .assembleMDV(snapshot, xn);
 
@@ -34,11 +34,8 @@ classdef EMUMDVCalculator
 
             [an, bn] = obj.substituteAnBn(snapshot, flux);
             cn = obj.substituteCn(snapshot, poolSize);
-            [~, xnTimeCourse] = ode15s( ...
-                @(~, xn) obj.calculateDerivativeFromMatrices( ...
-                snapshot, xn, substrateEMU, an, bn, cn), ...
-                timeSpan, ...
-                snapshot.GlobalXn(:));
+            xnTimeCourse = obj.integrateBlocks( ...
+                snapshot, substrateEMU, an, bn, cn, timeSpan);
             mdv = obj.assembleTimeCourse(snapshot, xnTimeCourse);
 
         end % calculateTimeCourse
@@ -184,10 +181,10 @@ classdef EMUMDVCalculator
         end % substituteCn
 
         function [xn, yn] = substituteXnYn( ...
-                ~, snapshot, substrateEMU, an, bn, currentXn)
+                obj, snapshot, substrateEMU, an, bn, currentXn)
 
             arguments
-                ~
+                obj
                 snapshot (1, 1) openmebius.domain.model.EMUNetworkSnapshot
                 substrateEMU double
                 an double
@@ -195,68 +192,182 @@ classdef EMUMDVCalculator
                 currentXn double = []
             end
 
-            calculateXn = nargin < 6;
-
-            if calculateXn
-                xn = snapshot.GlobalXn;
+            if nargin < 6
+                % A caller-supplied An may add couplings that are absent
+                % from the network's structural pattern.
+                blocks = snapshot.decomposeAn(an);
+                currentXn = snapshot.GlobalXn;
             else
-                xn = currentXn;
+                blocks = {};
             end
-
-            yn = snapshot.GlobalYn;
-            sizeInfo = snapshot.TableEMUSizeInfo;
-
-            for sizeRow = 1:height(sizeInfo)
-                selectedSize = sizeRow;
-                selectedYnList = snapshot.GlobalYnList( ...
-                    snapshot.GlobalYnList(:, 1) == selectedSize, :);
-
-                for listIndex = 1:size(selectedYnList, 1)
-                    entry = selectedYnList(listIndex, :);
-                    ynRow = entry(2);
-                    isConvolution = entry(3) ~= 0;
-                    isSubstrate = entry(4) == 1;
-                    sourceSizeOrIndex = entry(5);
-
-                    if isSubstrate
-                        source = substrateEMU( ...
-                            sourceSizeOrIndex, 1:selectedSize + 1);
-                    else
-                        sourceSizeIndex = ...
-                            sizeInfo.EMUSize == sourceSizeOrIndex;
-                        source = xn( ...
-                            entry(6), 1:selectedSize + 1, sourceSizeIndex);
-                    end
-
-                    if isConvolution
-                        current = yn( ...
-                            ynRow, 1:selectedSize + 1, selectedSize);
-                        value = conv(source, current);
-                        value = value(1:selectedSize + 1);
-                    else
-                        value = source;
-                    end
-
-                    yn(ynRow, 1:selectedSize + 1, selectedSize) = value;
-                end
-
-                if calculateXn
-                    numAn = sizeInfo.An(sizeRow);
-                    numBn = sizeInfo.Bn(sizeRow);
-                    regularization = 10^-8 * eye(numAn);
-                    xn(1:numAn, 1:selectedSize + 1, selectedSize) = ...
-                        (regularization + ...
-                        an(1:numAn, 1:numAn, selectedSize)) \ ...
-                        (bn(1:numAn, 1:numBn, selectedSize) * ...
-                        yn(1:numBn, 1:selectedSize + 1, selectedSize));
-                end
-            end
+            [xn, yn] = obj.evaluateXnYn( ...
+                snapshot, substrateEMU, an, bn, currentXn, blocks);
 
         end % substituteXnYn
 
     end % methods
 
+    methods (Static)
+        function valid = isRegularBlock(matrix)
+            % A scalar turnover may be arbitrarily small and still have
+            % condition number one. Test conditioning relative to scale.
+            if isscalar(matrix)
+                valid = isfinite(matrix) && matrix ~= 0;
+            else
+                valid = all(isfinite(matrix), "all") && rcond(matrix) >= 1e-12;
+            end
+        end
+    end
+
     methods (Access = private)
+
+        function [xn, yn] = evaluateXnYn( ...
+                obj, snapshot, substrateEMU, an, bn, xn, blocks)
+
+            yn = snapshot.GlobalYn;
+            sizeInfo = snapshot.TableEMUSizeInfo;
+
+            for k = 1:height(sizeInfo)
+                masses = 1:k + 1;
+                inputs = 1:sizeInfo.Bn(k);
+                if ~isempty(inputs)
+                    entries = snapshot.GlobalYnList;
+                    if ~isempty(entries)
+                        entries = entries(entries(:, 1) == k, :);
+                    end
+                    yn(inputs, masses, k) = obj.evaluateYn( ...
+                        yn(inputs, masses, k), entries, substrateEMU, xn);
+                end
+
+                if isempty(blocks) || sizeInfo.An(k) == 0
+                    continue
+                end
+
+                % Aii Xi = Bi Y - Aij Xj. Shifting the diagonal changes
+                % mass conservation, especially at low turnover.
+                rhs = bn(1:sizeInfo.An(k), inputs, k) * yn(inputs, masses, k);
+                for block = blocks{k}
+                    rows = block.Rows;
+                    upstream = block.Upstream;
+                    localAn = an(rows, rows, k);
+                    if ~openmebius.mfa.EMUMDVCalculator.isRegularBlock(localAn)
+                        % A disconnected pool has no unique steady MDV.
+                        xn(rows, masses, k) = NaN;
+                        continue
+                    end
+                    localRhs = rhs(rows, :) - ...
+                        an(rows, upstream, k) * xn(upstream, masses, k);
+                    xn(rows, masses, k) = localAn \ localRhs;
+                end
+            end
+
+        end % evaluateXnYn
+
+        function yn = evaluateYn(~, yn, entries, substrateEMU, xn)
+
+            masses = 1:size(yn, 2);
+            for i = 1:size(entries, 1)
+                entry = entries(i, :);
+                row = entry(2);
+                if entry(4) == 1
+                    source = substrateEMU(entry(5), masses);
+                else
+                    source = xn(entry(6), masses, entry(5));
+                end
+                if entry(3) ~= 0
+                    source = conv(source, yn(row, :));
+                end
+                yn(row, :) = source(masses);
+            end
+
+        end % evaluateYn
+
+        function history = integrateBlocks( ...
+                obj, snapshot, substrateEMU, an, bn, cn, timeSpan)
+
+            initial = snapshot.GlobalXn;
+            indices = reshape(1:numel(initial), size(initial));
+            history = zeros(numel(timeSpan), numel(initial));
+            % Map each (EMU row, size) to the solution that owns it.
+            owner = zeros(size(initial, 1), size(initial, 3));
+            numBlocks = sum(cellfun(@numel, snapshot.DMBlocks));
+            solutions = repmat(struct("Indices", [], "Curve", []), 1, numBlocks);
+            blockIndex = 0;
+            for k = 1:numel(snapshot.DMBlocks)
+                masses = 1:k + 1;
+                for block = snapshot.DMBlocks{k}
+                    rows = block.Rows;
+                    upstream = block.Upstream;
+                    state = indices(rows, masses, k);
+                    rate = cn(rows, k);
+                    localAn = rate .* an(rows, rows, k);
+                    jacobian = kron(speye(k + 1), sparse(localAn));
+
+                    inputs = find(any(bn(rows, :, k), 1));
+                    [entries, dependencies] = obj.blockDependencies( ...
+                        snapshot.GlobalYnList, k, inputs, upstream, owner);
+                    forcing.Size = k;
+                    forcing.Upstream = upstream;
+                    forcing.An = rate .* an(rows, upstream, k);
+                    forcing.Bn = rate .* bn(rows, inputs, k);
+                    forcing.Yn = snapshot.GlobalYn(inputs, masses, k);
+                    forcing.Entries = entries;
+                    forcing.Solutions = solutions(dependencies);
+                    atTime = @(t) obj.blockInput(t, forcing, substrateEMU, initial);
+                    if isempty(dependencies)
+                        constant = atTime(timeSpan(1));
+                        ode = @(~, x) jacobian * x + constant;
+                    else
+                        ode = @(t, x) jacobian * x + atTime(t);
+                    end
+
+                    % All mass channels share the same linear operator.
+                    % Control interpolation error passed to later blocks.
+                    options = odeset("Jacobian", jacobian, ...
+                        "RelTol", 1e-6, "AbsTol", 1e-9);
+                    curve = ode15s(ode, timeSpan, initial(state(:)), options);
+                    history(:, state(:)) = deval(curve, timeSpan).';
+                    blockIndex = blockIndex + 1;
+                    owner(rows, k) = blockIndex;
+                    solutions(blockIndex).Indices = state;
+                    solutions(blockIndex).Curve = curve;
+                end
+            end
+
+        end % integrateBlocks
+
+        function [entries, dependencies] = blockDependencies( ...
+                ~, entries, k, inputs, upstream, owner)
+            % Only interpolate direct inputs. Same-size EMUs enter via An,
+            % smaller EMUs via the selected rows of Yn.
+            dependencies = owner(upstream, k);
+            if ~isempty(entries)
+                entries = entries(entries(:, 1) == k, :);
+                [keep, localRow] = ismember(entries(:, 2), inputs);
+                entries = entries(keep, :);
+                entries(:, 2) = localRow(keep);
+                lower = entries(entries(:, 4) == 0, :);
+                source = sub2ind(size(owner), lower(:, 6), lower(:, 5));
+                lowerBlocks = owner(source);
+                dependencies = [dependencies; lowerBlocks(:)];
+            end
+            dependencies = unique(dependencies);
+
+        end % blockDependencies
+
+        function value = blockInput(obj, t, forcing, substrateEMU, xn)
+
+            for i = 1:numel(forcing.Solutions)
+                source = forcing.Solutions(i);
+                xn(source.Indices) = deval(source.Curve, t);
+            end
+            k = forcing.Size;
+            yn = obj.evaluateYn(forcing.Yn, forcing.Entries, substrateEMU, xn);
+            value = forcing.An * xn(forcing.Upstream, 1:k + 1, k) - ...
+                forcing.Bn * yn;
+            value = value(:);
+
+        end % blockInput
 
         function derivative = calculateDerivativeFromMatrices( ...
                 obj, snapshot, xn, substrateEMU, an, bn, cn)

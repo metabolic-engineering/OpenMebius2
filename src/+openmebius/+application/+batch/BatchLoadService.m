@@ -33,7 +33,7 @@ classdef BatchLoadService < handle
 
             result = openmebius.application.batch.BatchLoadResult( ...
                 Batch = batch, ...
-                Messages = "Batch object created successfully.");
+                Messages = "Batches loaded.");
 
         end % loadForExperiment
 

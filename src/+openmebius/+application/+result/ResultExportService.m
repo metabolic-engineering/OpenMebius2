@@ -97,7 +97,7 @@ classdef ResultExportService < handle
             if isempty(batchIDs)
                 error( ...
                     "OpenMebius2:ResultExport:EmptySelection", ...
-                    "Please select a result to save.");
+                    "Select a result to save.");
             end
 
             if numel(batchIDs) ~= numel(batchNames)
@@ -128,8 +128,7 @@ classdef ResultExportService < handle
         function messages = createMessages(exportPlan)
 
             messages = [
-                "Result export completed successfully."
-                "Exported result count: " + string(exportPlan.count())
+                "Results exported: " + string(exportPlan.count())
                 "Export directory: " + exportPlan.OutputLocation.Directory
                 ];
 

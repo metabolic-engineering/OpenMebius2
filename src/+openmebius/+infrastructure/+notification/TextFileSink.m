@@ -42,9 +42,18 @@ classdef TextFileSink < handle
                 message (1, 1) openmebius.core.notification.Message
             end
 
+            text = message.Text;
+            if isfield(message.Context, "BatchID")
+                text = string(message.Context.BatchID) + "  " + text;
+            end
+            if message.DiagnosticText ~= "" && ...
+                    ~contains(text, message.DiagnosticText)
+                text = text + newline + message.DiagnosticText;
+            end
+
             lines = openmebius.infrastructure.logging.Logger ...
                 .formatDatedLines( ...
-                message.Text, ...
+                text, ...
                 message.Level, ...
                 Timestamp = message.Timestamp);
             obj.rotateIfNeeded(strlength(join(lines, newline)) + 1);

@@ -57,7 +57,7 @@ classdef RawMSImportService < handle
             if isempty(model)
                 error( ...
                     "OpenMebius2:RawMSImportService:ModelNotLoaded", ...
-                    "Model is not loaded. Please load a model before importing MS data.");
+                    "Load a model before importing MS data.");
             end
 
             if ~ismethod(model, 'getAtomTable')

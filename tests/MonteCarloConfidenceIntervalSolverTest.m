@@ -210,10 +210,8 @@ classdef MonteCarloConfidenceIntervalSolverTest < ...
             resourceMessage = observer.Messages(contains( ...
                 observer.Messages, "Monte Carlo resources:"));
             testCase.verifyNumElements(resourceMessage, 1);
-            testCase.verifyTrue(contains( ...
-                resourceMessage, "configuredWorkers=12"));
-            testCase.verifyTrue(contains(resourceMessage, "workers=1"));
-            testCase.verifyTrue(contains(resourceMessage, "iterations=2"));
+            testCase.verifyTrue(contains(resourceMessage, "workers 1/12"));
+            testCase.verifyTrue(contains(resourceMessage, "iterations 2."));
 
         end
 
@@ -262,7 +260,7 @@ classdef MonteCarloConfidenceIntervalSolverTest < ...
             resourceMessage = observer.Messages(contains( ...
                 observer.Messages, "Monte Carlo resources:"));
             testCase.verifyTrue(contains( ...
-                resourceMessage, "workers=" + string(expectedWorkers)));
+                resourceMessage, "workers " + string(expectedWorkers) + "/"));
             testCase.verifyEqual(progress.Completed, (0:2)');
             testCase.verifyEqual(progress.Total, repmat(2, 3, 1));
 

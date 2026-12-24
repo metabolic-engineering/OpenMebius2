@@ -97,8 +97,7 @@ classdef MFAInputValidator
             if any(isnan(efflux))
                 result = ...
                     openmebius.mfa.MFAInputValidationResult.failure( ...
-                    "Some efflux values are NaN. Please check the " + ...
-                    "experimental data.");
+                    "NaN in efflux values. Check the experiment data.");
                 return;
             end
 

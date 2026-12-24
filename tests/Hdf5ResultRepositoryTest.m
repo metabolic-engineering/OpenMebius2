@@ -12,6 +12,34 @@ classdef Hdf5ResultRepositoryTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function betaTraceSurvivesIterationCheckpointAndReload(testCase)
+            folder = string(tempname);
+            mkdir(folder);
+            testCase.addTeardown(@() Hdf5ResultRepositoryTest.removeDirectory(folder));
+            location = openmebius.domain.result.ResultLocation.fromDirectory(folder);
+            id = "beta";
+            path = location.resultFile(id);
+            repository = openmebius.infrastructure.result.Hdf5ResultRepository();
+            writer = openmebius.infrastructure.result.MFAResultCheckpointWriter(Repository = repository);
+            trace = [0.01 1 1 4 0 4 0.1 1 0; 0.2 3 8 2 1 1 0.1 2 2];
+            c = struct("lowerBound",0.5,"upperBound",2.1,"gap",1.6,"tolerance",0.1, ...
+                "nodes",7,"seconds",1,"witnessVerified",true,"verified",false);
+            fit = openmebius.mfa.MFAIterationResult(IndependentValues = 1, Flux = [1; 2], ...
+                MDV = [0.2; 0.8], ObjectiveValue = 2, ExitFlag = 0, ...
+                Output = struct("betaTrace", trace,"certificate",c));
+            checkpoint = writer.createIterationCheckpoint(1, fit);
+            [ok, message] = writer.writeIteration(path, checkpoint);
+            testCase.assertTrue(ok, message);
+            repository.writeDataset(path, "/status", int8([0; 1; 0; 0]), DataType = "int8");
+            repository.writeDataset(path, "/RSS", 2, DataType = "double");
+            repository.writeDataset(path, "/threshold", 5, DataType = "double");
+            repository.writeDataset(path, "/RSSIndex", 1, DataType = "double");
+            data = repository.readOptimizationState(location, id);
+            testCase.verifyEqual(data.BetaTrace, trace);
+            testCase.verifyEqual(data.BetaCertificate,[0.5 2.1 1.6 0.1 7 1 1 0]);
+            testCase.verifyEqual(data.ExitFlags, 0);
+        end
+
         function writeDatasetCreatesHdf5Dataset(testCase)
 
             resultDirectory = string(tempname);

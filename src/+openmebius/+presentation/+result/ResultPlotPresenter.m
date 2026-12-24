@@ -439,6 +439,13 @@ classdef ResultPlotPresenter < handle
                 return
             end
 
+            if isfield(data, "BetaTrace")
+                plotData = struct("Kind", "beta-bounds", ...
+                    "BetaTrace", data.BetaTrace, "Title", batchName, ...
+                    "UseLogScale", useLogScale);
+                return
+            end
+
             rss = double(data.RSS(:));
             rss = rss(isfinite(rss) & rss >= 0);
             threshold = double(data.threshold);
@@ -480,6 +487,12 @@ classdef ResultPlotPresenter < handle
                 notification = openmebius.presentation.notification ...
                     .Notification.warning( ...
                     "Exitflag data is unavailable.");
+                return
+            end
+
+            if isfield(data, "BetaTrace")
+                plotData = struct("Kind", "beta-gap", ...
+                    "BetaTrace", data.BetaTrace, "Title", batchName);
                 return
             end
 

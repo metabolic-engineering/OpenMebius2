@@ -3,6 +3,7 @@ classdef Notification
     properties (SetAccess = private)
         Message (1, 1) string
         Level (1, 1) string
+        Code (1, 1) string
         Title (1, 1) string
         Timestamp (1, 1) datetime
         ShowAlert (1, 1) logical
@@ -15,6 +16,7 @@ classdef Notification
             arguments
                 message (1, 1) string
                 level (1, 1) string = "info"
+                options.Code (1, 1) string = "presentation.notification"
                 options.Title (1, 1) string = ""
                 options.Timestamp (1, 1) datetime = datetime("now")
                 options.ShowAlert (1, 1) logical = false
@@ -34,6 +36,7 @@ classdef Notification
 
             obj.Message = message;
             obj.Level = level;
+            obj.Code = options.Code;
             obj.Title = title;
             obj.Timestamp = options.Timestamp;
             obj.ShowAlert = options.ShowAlert;
@@ -44,7 +47,7 @@ classdef Notification
 
             arguments
                 obj (1, 1) openmebius.presentation.notification.Notification
-                options.Code (1, 1) string = "presentation.notification"
+                options.Code (1, 1) string = obj.Code
                 options.Source (1, 1) string = "presentation"
                 options.Context (1, 1) struct = struct()
                 options.Kind (1, 1) string = "notification"
@@ -133,6 +136,7 @@ classdef Notification
             obj = openmebius.presentation.notification.Notification( ...
                 message.Text, ...
                 message.Level, ...
+                Code = message.Code, ...
                 Title = title, ...
                 Timestamp = message.Timestamp, ...
                 ShowAlert = options.ShowAlert);
@@ -154,6 +158,29 @@ classdef Notification
                 ShowAlert = options.ShowAlert);
 
         end % method info
+
+        function notifications = details(messages)
+
+            messages = string(messages);
+            notifications = cell(numel(messages), 1);
+            for k = 1:numel(messages)
+                notifications{k} = openmebius.presentation.notification ...
+                    .Notification.info(messages(k));
+            end
+
+        end
+
+        function obj = summary(message, options)
+
+            arguments
+                message (1, 1) string
+                options.Title (1, 1) string = ""
+            end
+
+            obj = openmebius.presentation.notification.Notification( ...
+                message, "info", Code = "presentation.summary", Title = options.Title);
+
+        end
 
         function obj = warning(message, options)
 
@@ -244,7 +271,7 @@ classdef Notification
 
             obj = openmebius.presentation.notification.Notification( ...
                 message, ...
-                level);
+                level, Code = "batch.status");
 
         end % method fromBatchStatus
 

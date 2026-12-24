@@ -83,10 +83,26 @@ classdef EffluxPenalty
                 flux (:, :) double
             end
 
-            fluxCount = size(flux, 2);
+            rss = sum(obj.residuals(flux) .^ 2, 1);
+
+        end % evaluate
+
+        function J = jacobian(obj,map)
+            if isempty(map) || isempty(obj.ReactionIndices)
+                J = zeros(numel(obj.ReactionIndices),size(map,2));
+                return
+            end
+            rates = map(obj.ReactionIndices,:);
+            opposite = obj.Profile.CounterReactionIndices;
+            paired = ~isnan(opposite);
+            rates(paired,:) = rates(paired,:) - map(opposite(paired),:);
+            J = rates ./ obj.StandardDeviations;
+        end
+
+        function normalizedResiduals = residuals(obj, flux)
 
             if isempty(obj.ReactionIndices)
-                rss = zeros(1, fluxCount);
+                normalizedResiduals = zeros(0, size(flux, 2));
                 return;
             end
 
@@ -107,9 +123,7 @@ classdef EffluxPenalty
             normalizedResiduals = ...
                 (simulatedValues - obj.ExperimentalValues) ./ ...
                 obj.StandardDeviations;
-            rss = sum(normalizedResiduals .^ 2, 1);
-
-        end % evaluate
+        end % residuals
 
     end % methods
 

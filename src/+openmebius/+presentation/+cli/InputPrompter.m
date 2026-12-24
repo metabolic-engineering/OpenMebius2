@@ -161,7 +161,8 @@ classdef InputPrompter
             if startsWith(path, '"') && endsWith(path, '"') && strlength(path) >= 2
                 path = extractBetween(path, 2, strlength(path)-1);
             end
-            path = string(java.io.File(char(path)).getCanonicalPath());
+            path = openmebius.infrastructure.filesystem.DirectoryStore ...
+                .absolutePath(path);
         end
     end
 end

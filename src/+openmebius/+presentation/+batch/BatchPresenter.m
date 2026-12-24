@@ -48,7 +48,7 @@ classdef BatchPresenter < handle
                 openmebius.presentation.batch.BatchRunViewModel( ...
                 SectionStatus = "running", ...
                 Notification = openmebius.presentation.notification ...
-                .Notification.info("Batch jobs are running..."));
+                .Notification.summary("Batch run started."));
 
         end % presentRunStarted
 
@@ -57,9 +57,7 @@ classdef BatchPresenter < handle
             viewModel = ...
                 openmebius.presentation.batch.BatchRunViewModel( ...
                 Notification = openmebius.presentation.notification ...
-                .Notification.info( ...
-                "Canceling batch jobs. " + ...
-                "It may take several minutes..."));
+                .Notification.summary("Canceling batch run..."));
 
         end % presentCancelRequested
 
@@ -73,22 +71,22 @@ classdef BatchPresenter < handle
             if outcome.isSuccess()
                 sectionStatus = "finished";
                 completionStatus = "finished";
-                message = "All batch jobs are completed.";
+                message = "Batch run finished (" + ...
+                    string(outcome.ElapsedTime, "hh:mm:ss") + ").";
                 notification = openmebius.presentation.notification ...
-                    .Notification.info(message);
+                    .Notification.summary(message);
             elseif outcome.isCanceled()
                 sectionStatus = "finished";
                 completionStatus = "canceled";
-                message = "Batch jobs are canceled.";
                 notification = openmebius.presentation.notification ...
-                    .Notification.info(message);
+                    .Notification.summary("Batch run canceled.");
             else
                 sectionStatus = "error";
                 completionStatus = "error";
                 message = outcome.ErrorMessage;
 
                 if message == ""
-                    message = "Batch jobs failed.";
+                    message = "Batch run failed.";
                 end
 
                 notification = openmebius.presentation.notification ...
@@ -110,7 +108,7 @@ classdef BatchPresenter < handle
             viewModel = obj.presentOperationOutcome( ...
                 outcome, ...
                 batch, ...
-                "Batch table has been automatically filled.", ...
+                "Batch table filled.", ...
                 "Batch auto fill failed");
 
         end % presentAutoFillOutcome
@@ -131,8 +129,9 @@ classdef BatchPresenter < handle
             viewModel = obj.presentOperationOutcome( ...
                 outcome, ...
                 batch, ...
-                "Batch table has been saved.", ...
-                "Batch table save failed");
+                "Batch table saved.", ...
+                "Batch table save failed", ...
+                Summary = true);
 
         end % presentSaveOutcome
 
@@ -141,7 +140,7 @@ classdef BatchPresenter < handle
             viewModel = obj.presentOperationOutcome( ...
                 outcome, ...
                 batch, ...
-                "Selected batch has been removed.", ...
+                "Batch removed.", ...
                 "Batch removal failed");
 
         end % presentRemoveOutcome
@@ -151,15 +150,15 @@ classdef BatchPresenter < handle
             viewModel = obj.presentOperationOutcome( ...
                 outcome, ...
                 batch, ...
-                "Selected batch has been duplicated.", ...
+                "Batch duplicated.", ...
                 "Batch duplication failed");
 
         end % presentDuplicateOutcome
 
         function viewModel = presentInheritOutcome(obj, outcome, batch)
             viewModel = obj.presentOperationOutcome(outcome, batch, ...
-                "Optimization results have been inherited into a new batch.", ...
-                "Batch inheritance failed");
+                "New batch created from saved results.", ...
+                "Batch inheritance failed", Summary = true);
         end
 
         function viewModel = presentMoveOutcome(obj, outcome, batch)
@@ -167,7 +166,7 @@ classdef BatchPresenter < handle
             viewModel = obj.presentOperationOutcome( ...
                 outcome, ...
                 batch, ...
-                "Batch order has been updated.", ...
+                "Batch order updated.", ...
                 "Batch reorder failed");
 
         end % presentMoveOutcome
@@ -178,7 +177,7 @@ classdef BatchPresenter < handle
             viewModel = obj.presentOperationOutcome( ...
                 outcome, ...
                 batch, ...
-                "Batch experiments have been updated.", ...
+                "Batch experiments updated.", ...
                 "Batch experiment update failed");
 
         end % presentExperimentSelectionOutcome
@@ -220,11 +219,12 @@ classdef BatchPresenter < handle
             status = lower(string(progress.status));
             rate = double(progress.rate);
 
-            if isfield(progress, "message") && ...
-                    strlength(string(progress.message)) > 0
+            hasDetail = isfield(progress, "message") && ...
+                strlength(string(progress.message)) > 0;
+            if hasDetail
                 message = string(progress.message);
             else
-                message = obj.progressMessage(batchId, status);
+                message = obj.progressMessage(status);
             end
 
             row = obj.findBatchRow(currentTableData, batchId);
@@ -241,12 +241,18 @@ classdef BatchPresenter < handle
                     "StyleKey", obj.statusToStyleKey(status));
             end
 
-            if status == "running"
+            % The analysis reporter already logs individual phase counts.
+            if status == "running" && hasDetail
                 notification = [];
             else
                 notification = ...
                     openmebius.presentation.notification.Notification ...
                     .fromBatchStatus(message, status);
+            end
+
+            if ~hasDetail
+                message = openmebius.presentation.IdentifierFormatter ...
+                    .short(batchId) + "  " + message;
             end
 
             viewModel = ...
@@ -265,7 +271,7 @@ classdef BatchPresenter < handle
     methods (Access = private)
 
         function viewModel = presentOperationOutcome( ...
-                obj, outcome, batch, successMessage, errorTitle)
+                obj, outcome, batch, successMessage, errorTitle, options)
 
             arguments
                 obj
@@ -274,11 +280,16 @@ classdef BatchPresenter < handle
                 batch
                 successMessage (1, 1) string
                 errorTitle (1, 1) string
+                options.Summary (1, 1) logical = false
             end
 
             if outcome.isSuccess()
-                notification = openmebius.presentation.notification ...
-                    .Notification.info(successMessage);
+                import openmebius.presentation.notification.Notification
+                if options.Summary
+                    notification = Notification.summary(successMessage);
+                else
+                    notification = Notification.info(successMessage);
+                end
                 viewModel = openmebius.presentation.batch ...
                     .BatchOperationViewModel( ...
                     TableViewModel = obj.presentTable(batch), ...
@@ -376,30 +387,30 @@ classdef BatchPresenter < handle
 
         end
 
-        function message = progressMessage(~, batchId, status)
-
-            batchId = openmebius.presentation ...
-                .IdentifierFormatter.short(batchId);
+        function message = progressMessage(~, status)
 
             switch lower(string(status))
 
                 case "finished"
-                    message = "Batch " + batchId + " is completed.";
+                    message = "Finished.";
 
                 case "warning"
-                    message = "Batch " + batchId + " completed with warnings.";
+                    message = "Finished with warnings.";
 
                 case "error"
-                    message = "Batch " + batchId + " failed.";
+                    message = "Failed.";
 
                 case "question"
-                    message = "Batch " + batchId + " requires attention.";
+                    message = "Requires attention.";
 
                 case "running"
-                    message = "Batch " + batchId + " is running.";
+                    message = "Started.";
+
+                case "canceled"
+                    message = "Canceled.";
 
                 otherwise
-                    message = "Batch " + batchId + " status: " + status;
+                    message = "Status: " + status;
             end
 
         end

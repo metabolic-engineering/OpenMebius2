@@ -76,7 +76,7 @@ classdef ViewComparisonPresenter < handle
                 if isempty(batchIDs)
                     error( ...
                         "OpenMebius2:ResultRangePlot:SelectionRequired", ...
-                        "Please select at least one batch to compare.");
+                        "Select at least one batch to compare.");
                 end
 
                 batchNames = obj.Catalog.namesFor(batchIDs);
@@ -121,7 +121,7 @@ classdef ViewComparisonPresenter < handle
             for messageIndex = 1:numel(messages)
                 notifications{messageIndex} = ...
                     openmebius.presentation.notification ...
-                    .Notification.info(messages(messageIndex));
+                    .Notification.summary(messages(messageIndex));
             end
 
         end % informationNotifications

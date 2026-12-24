@@ -35,7 +35,7 @@ classdef BatchLoadServiceTest < matlab.unittest.TestCase
                 'openmebius.application.batch.BatchSession');
             testCase.verifyTrue(any(contains( ...
                 result.Messages, ...
-                "Batch object created successfully.")));
+                "Batches loaded.")));
 
         end % loadForExperimentBuildsBatch
 

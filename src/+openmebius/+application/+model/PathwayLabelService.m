@@ -86,7 +86,7 @@ classdef PathwayLabelService < handle
             if strlength(strtrim(reactionID)) == 0
                 error( ...
                     "OpenMebius2:PathwayLabel:ReactionRequired", ...
-                    "Please select a reaction.");
+                    "Select a reaction.");
             end
 
         end % validateReaction
