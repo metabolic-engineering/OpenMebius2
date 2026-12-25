@@ -13,7 +13,7 @@ classdef RunConfigMapper
             viewModel.InheritedOptimization = strlength(string(config.inheritedFrom)) > 0;
             viewModel.Algorithm = openmebius.presentation.batch ...
                 .RunConfigMapper.algorithmToView(config.algorithm);
-            viewModel.Beta = config.beta;
+            viewModel.Brace = config.brace;
             viewModel.InstOptions = openmebius.domain.batch.BatchConfig.instSolverOptions(config);
             if viewModel.InheritedOptimization && startsWith(viewModel.Algorithm,"INST ")
                 viewModel.InstRefitOptions = ...
@@ -122,7 +122,7 @@ classdef RunConfigMapper
             config.initialFlux.maxTime = viewModel.InitialFluxMaxTime;
             config.algorithm = openmebius.presentation.batch ...
                 .RunConfigMapper.algorithmToConfig(viewModel.Algorithm);
-            config.beta = viewModel.Beta;
+            config.brace = viewModel.Brace;
             config.largeScale = viewModel.LargeScale;
             config.fluxLB = viewModel.FluxLowerBound;
             config.fluxUB = viewModel.FluxUpperBound;
@@ -258,8 +258,8 @@ classdef RunConfigMapper
                 case {"sqp", "sqp-legacy"}
                     viewValue = 'SQP';
 
-                case "beta"
-                    viewValue = 'Beta version';
+                case "brace"
+                    viewValue = 'BRACE';
                 case "inst-fisher"
                     viewValue = 'INST Fisher';
                 case "inst-adjoint"
@@ -285,8 +285,8 @@ classdef RunConfigMapper
                 case "sqp"
                     configValue = 'sqp';
 
-                case "beta version"
-                    configValue = 'beta';
+                case "brace"
+                    configValue = 'brace';
                 case "inst fisher"
                     configValue = 'inst-fisher';
                 case "inst adjoint"

@@ -1,4 +1,4 @@
-classdef BetaEMURelaxation
+classdef BraceEMURelaxation
     % Compile the forward calculation into sparse balances and products.
     % Each distinct scalar product has one column, shared wherever it occurs.
     % Only fluxes are shared between experiments.
@@ -26,7 +26,7 @@ classdef BetaEMURelaxation
     end
 
     methods
-        function obj = BetaEMURelaxation(objective, domain, contrasts)
+        function obj = BraceEMURelaxation(objective, domain, contrasts)
             net = objective.Model.getEMUNetworkSnapshot();
             lower = [];
             upper = [];
@@ -77,7 +77,7 @@ classdef BetaEMURelaxation
             structure = cell(height(net.TableEMUSizeInfo), 1);
             for k = 1:numel(structure)
                 if net.TableEMUSizeInfo.An(k) > 0
-                    structure{k} = openmebius.mfa.BetaEMURelaxation.mixingRows( ...
+                    structure{k} = openmebius.mfa.BraceEMURelaxation.mixingRows( ...
                         net, k, domain.FluxLower);
                 end
             end
@@ -551,7 +551,7 @@ classdef BetaEMURelaxation
                 return
             end
             for pass = 1:(1 + isRoot)
-                convex = openmebius.mfa.BetaConvexBounds(obj, lo, hi);
+                convex = openmebius.mfa.BraceConvexBounds(obj, lo, hi);
                 [estimate, point, minimizer, impact, gain, cuts] = ...
                     convex.lowerBound(2 * isRoot + double(numel(convex.Indices) < 250));
                 statistics(4:6) = [numel(convex.Indices), convex.RemovedColumns, statistics(6)+cuts];

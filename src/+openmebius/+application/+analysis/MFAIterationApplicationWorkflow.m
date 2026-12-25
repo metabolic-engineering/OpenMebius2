@@ -91,7 +91,7 @@ classdef MFAIterationApplicationWorkflow
             experimentalData = runContext.ExperimentalData;
             iterationReporter = reporter;
             extra = {};
-            if settings.SolverOptions.Algorithm == "beta" || ...
+            if settings.SolverOptions.Algorithm == "brace" || ...
                     (~options.UseParallel && startsWith(settings.SolverOptions.Algorithm,"inst-"))
                 extra = {'CancellationRequested', options.CancellationRequested};
             end

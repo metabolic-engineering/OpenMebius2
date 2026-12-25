@@ -77,12 +77,12 @@ classdef MFAInheritedResultWorkflow
                 FreeConstraintIDs = freeConstraints);
             limits = settings.InitialFluxSettings.InstFluxLimits;
             if isempty(limits)
-                limits = settings.InitialFluxSettings.BetaFluxLimits;
+                limits = settings.InitialFluxSettings.BraceFluxLimits;
             end
             if ~isempty(limits)
-                % Saved FVA bounds describe net rates, whereas INST and Beta
+                % Saved FVA bounds describe net rates, whereas INST and BRACE
                 % fits use one-way rates. Interval refits need the same problem.
-                problem = openmebius.mfa.BetaFluxDomain.directionalProblem( ...
+                problem = openmebius.mfa.BraceFluxDomain.directionalProblem( ...
                     problem, model.getIdxRev(), limits);
             end
             context.setInitialResult(openmebius.mfa.InitialFluxWorkflowResult.success( ...

@@ -51,18 +51,44 @@ classdef BatchConfigTest < matlab.unittest.TestCase
             testCase.verifyError(@() validate(cfg),"OpenMebius2:BatchConfig:InvalidPositiveNumber");
         end
 
-        function betaLocalStartsAreOptionalNonnegativeIntegers(testCase)
+        function braceLocalStartsAreOptionalNonnegativeIntegers(testCase)
             cfg = openmebius.domain.batch.BatchConfig.defaultConfig();
             validate = @openmebius.domain.batch.BatchConfig.validate;
             map = @openmebius.application.analysis.SteadyStateOptionsMapper.fromBatchConfig;
-            testCase.verifyEqual(map(cfg).BetaLocalStarts, 8);
-            cfg.beta.localStarts = 0;
+            testCase.verifyEqual(map(cfg).BraceLocalStarts, 8);
+            cfg.brace.localStarts = 0;
             validate(cfg);
-            testCase.verifyEqual(map(cfg).BetaLocalStarts, 0);
+            testCase.verifyEqual(map(cfg).BraceLocalStarts, 0);
             for value = {-1, 2.5}
-                cfg.beta.localStarts = value{1};
+                cfg.brace.localStarts = value{1};
                 testCase.verifyError(@() validate(cfg),"OpenMebius2:BatchConfig:InvalidNonnegativeInteger");
             end
+        end
+
+        function settingsSavedAsBetaBecomeBrace(testCase)
+            normalize = @openmebius.domain.batch.BatchConfig.normalize;
+            old = struct('algorithm', 'beta', 'beta', struct('maxNodes', 50, 'localStarts', 0));
+            config = normalize(old);
+            testCase.verifyEqual(config.algorithm, 'brace');
+            testCase.verifyFalse(isfield(config, 'beta'));
+            testCase.verifyEqual(config.brace.maxNodes, 50);
+            testCase.verifyEqual(config.brace.localStarts, 0);
+            testCase.verifyEqual(config.brace.maxSeconds, 60);
+            testCase.verifyEqual(normalize(config), config);
+
+            % An old script edits beta on top of the current defaults.
+            script = openmebius.domain.batch.BatchConfig.defaultConfig();
+            script.beta.maxNodes = 70;
+            script.beta.verificationNodes = 5;
+            expected = openmebius.domain.batch.BatchConfig.defaultConfig();
+            expected.brace.maxNodes = 70;
+            expected.brace.verificationNodes = 5;
+            testCase.verifyEqual(normalize(script), normalize(expected));
+
+            old.beta.maxNodes = -1;
+            testCase.verifyError(@() normalize(old), "OpenMebius2:BatchConfig:InvalidPositiveInteger");
+            old.beta = 3;
+            testCase.verifyError(@() normalize(old), ?MException);
         end
 
         function oldConfigsUseReactionParallelismAndNoInheritance(testCase)

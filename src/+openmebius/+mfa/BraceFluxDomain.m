@@ -1,5 +1,5 @@
-classdef BetaFluxDomain
-    % BETAFLUXDOMAIN Affine coordinates for a bounded steady MFA problem.
+classdef BraceFluxDomain
+    % BRACEFLUXDOMAIN Affine coordinates for a bounded steady MFA problem.
     % x = Origin + Basis*z, v = Offset + Map*z. No measurement, initial
     % value or numerical Jacobian rank is used to restrict the search.
 
@@ -46,17 +46,17 @@ classdef BetaFluxDomain
     end
 
     methods
-        function obj = BetaFluxDomain(problem, rhs, tol, eq, target)
+        function obj = BraceFluxDomain(problem, rhs, tol, eq, target)
             if nargin < 4
                 eq = [];
                 target = [];
             end
             if any(~isfinite([problem.LowerBounds; problem.UpperBounds]))
-                error("OpenMebius2:Beta:Unbounded", ...
-                    "Beta requires finite flux bounds. Check FVA bounds.");
+                error("OpenMebius2:BRACE:Unbounded", ...
+                    "BRACE requires finite flux bounds. Check FVA bounds.");
             end
             if rcond(full(problem.Stoichiometry)) < 1e-13
-                error("OpenMebius2:Beta:SingularFluxSystem", ...
+                error("OpenMebius2:BRACE:SingularFluxSystem", ...
                     "The steady flux equations are singular or ill-conditioned.");
             end
             obj.Tolerance = max(tol, 1e-12);
@@ -78,7 +78,7 @@ classdef BetaFluxDomain
                 obj.Basis = null(E(active, :));
             end
             if any(abs(E * obj.Origin - d) > obj.Tolerance)
-                error("OpenMebius2:Beta:Infeasible", ...
+                error("OpenMebius2:BRACE:Infeasible", ...
                     "Fixed fluxes and equality constraints are inconsistent.");
             end
             selector = zeros(numel(rhs), n);
@@ -91,7 +91,7 @@ classdef BetaFluxDomain
                 problem.FluxInequalityRightHandSide - G * obj.Offset];
             constant = all(abs(obj.A) <= 100 * eps, 2);
             if any(obj.B(constant) < -obj.Tolerance)
-                error("OpenMebius2:Beta:Infeasible", ...
+                error("OpenMebius2:BRACE:Infeasible", ...
                     "Fixed fluxes violate the flux bounds.");
             end
             obj.A(constant, :) = [];
@@ -102,7 +102,7 @@ classdef BetaFluxDomain
             rad = abs(W) * ((obj.FluxUpper - obj.FluxLower) / 2);
             [obj.Lower, obj.Upper, possible] = obj.contract(mid - rad, mid + rad);
             if ~possible
-                error("OpenMebius2:Beta:Infeasible", "Inconsistent flux bounds.");
+                error("OpenMebius2:BRACE:Infeasible", "Inconsistent flux bounds.");
             end
             obj.LeastSquaresOptions = optimoptions("lsqlin", ...
                 Display = "off", ConstraintTolerance = min(obj.Tolerance, 1e-9), ...

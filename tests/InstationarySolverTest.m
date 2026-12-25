@@ -212,7 +212,7 @@ classdef InstationarySolverTest < matlab.unittest.TestCase
                 p.globalCnDiag = zeros(1,2);
             end
             model.Snapshot = openmebius.domain.model.EMUNetworkSnapshot(p);
-            problem = MFABetaSolverTest.problem([1;1]);
+            problem = MFABraceSolverTest.problem([1;1]);
             profile = openmebius.mfa.EffluxPerturbationProfile(ReactionIndices=1, ...
                 CounterReactionIndices=2,ExperimentalValues=-0.36,StandardDeviations=0.1);
             x = 0.32+0.68*exp(-t(:)');

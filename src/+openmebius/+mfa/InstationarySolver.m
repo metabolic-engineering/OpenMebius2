@@ -4,7 +4,7 @@ classdef InstationarySolver
     methods (Static)
         function result = solve(objective,settings,options)
             started = tic;
-            domain = openmebius.mfa.BetaFluxDomain(objective.Problem,objective.RightHandSide, ...
+            domain = openmebius.mfa.BraceFluxDomain(objective.Problem,objective.RightHandSide, ...
                 settings.ConstraintTolerance,options.LinearEqualityMatrix,options.LinearEqualityRightHandSide);
             stop = options.CancellationRequested;
             report = options.MessageReporter;
@@ -29,7 +29,7 @@ classdef InstationarySolver
             efflux = objective.EffluxPenalty.jacobian(map);
             matrixFree = settings.Algorithm=="inst-adjoint";
             if ~matrixFree
-                geometry = openmebius.mfa.BetaLocalGeometry(efflux);
+                geometry = openmebius.mfa.BraceLocalGeometry(efflux);
             end
             calls = 0;
             tangents = 0;
@@ -112,7 +112,7 @@ classdef InstationarySolver
                         status = "projected gradient tolerance";
                         break
                     end
-                    reduced = openmebius.mfa.BetaLocalGeometry(efflux*Q);
+                    reduced = openmebius.mfa.BraceLocalGeometry(efflux*Q);
                 end
                 accepted = false;
                 for attempt = 1:settings.InstMaxStepAttempts
@@ -153,7 +153,7 @@ classdef InstationarySolver
                         actual = (r-candidate)'*(r+candidate);
                     end
                     distance = norm(change);
-                    [next,accepted,rho] = openmebius.mfa.BetaLocalGeometry.updateRadius( ...
+                    [next,accepted,rho] = openmebius.mfa.BraceLocalGeometry.updateRadius( ...
                         radius,actual,predicted,distance);
                     trace(end+1,:) = [iterations r'*r radius distance rho accepted]; %#ok<AGROW>
                     radius = next;

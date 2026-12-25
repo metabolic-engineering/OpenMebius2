@@ -14,11 +14,11 @@ classdef BatchConfig
             config.initialFlux.freeEffluxSeedSigmaMultiplier = 3;
             config.perturbateEfflux = false;
             config.algorithm = 'sqp';
-            config.beta.maxNodes = 255;
-            config.beta.verificationNodes = 0;
-            config.beta.maxSeconds = 60;
-            config.beta.absoluteGap = 1e-6;
-            config.beta.relativeGap = 1e-4;
+            config.brace.maxNodes = 255;
+            config.brace.verificationNodes = 0;
+            config.brace.maxSeconds = 60;
+            config.brace.absoluteGap = 1e-6;
+            config.brace.relativeGap = 1e-4;
             config.largeScale = false;
             config.fluxLB = -1000;
             config.fluxUB = 1000;
@@ -170,6 +170,7 @@ classdef BatchConfig
                 baseConfig = openmebius.domain.batch.BatchConfig.defaultConfig();
             end
 
+            config = openmebius.domain.batch.BatchConfig.migrateBrace(config);
             config = ...
                 openmebius.domain.batch.BatchConfig.migrateGridModes(config);
             baseConfig = ...
@@ -228,18 +229,18 @@ classdef BatchConfig
             BatchConfig.mustBeKnownMember( ...
                 config, ...
                 'algorithm', ...
-                ["sqp", "sqp-legacy", "ipms", "interior-point", "interior point", "beta", ...
+                ["sqp", "sqp-legacy", "ipms", "interior-point", "interior point", "brace", ...
                 "inst-fisher", "inst-adjoint", "inst-collocation"]);
-            if isfield(config, 'beta')
-                BatchConfig.mustBePositiveInteger(config, 'beta.maxNodes');
-                if isfield(config.beta,'verificationNodes')
-                    BatchConfig.mustBeNonnegativeInteger(config, 'beta.verificationNodes');
+            if isfield(config, 'brace')
+                BatchConfig.mustBePositiveInteger(config, 'brace.maxNodes');
+                if isfield(config.brace,'verificationNodes')
+                    BatchConfig.mustBeNonnegativeInteger(config, 'brace.verificationNodes');
                 end
-                BatchConfig.mustBePositiveNumber(config, 'beta.maxSeconds');
-                BatchConfig.mustBeNonnegativeNumber(config, 'beta.absoluteGap');
-                BatchConfig.mustBeNonnegativeNumber(config, 'beta.relativeGap');
-                if isfield(config.beta,'localStarts')
-                    BatchConfig.mustBeNonnegativeInteger(config, 'beta.localStarts');
+                BatchConfig.mustBePositiveNumber(config, 'brace.maxSeconds');
+                BatchConfig.mustBeNonnegativeNumber(config, 'brace.absoluteGap');
+                BatchConfig.mustBeNonnegativeNumber(config, 'brace.relativeGap');
+                if isfield(config.brace,'localStarts')
+                    BatchConfig.mustBeNonnegativeInteger(config, 'brace.localStarts');
                 end
             end
             BatchConfig.mustBeFiniteNumber(config, 'fluxLB');
@@ -274,9 +275,9 @@ classdef BatchConfig
                     "Enable INST-MFA and disable tracer suggestions. " + ...
                     "For confidence intervals, select Grid search.");
             end
-            if strcmpi(config.algorithm, 'beta') && (config.isINSTMFA || config.suggestNextFlux)
-                error("OpenMebius2:BatchConfig:UnsupportedBetaMode", ...
-                    "Beta supports steady-state fitting with Grid search or " + ...
+            if strcmpi(config.algorithm, 'brace') && (config.isINSTMFA || config.suggestNextFlux)
+                error("OpenMebius2:BatchConfig:UnsupportedBRACEMode", ...
+                    "BRACE supports steady-state fitting with Grid search or " + ...
                     "Monte Carlo intervals. Disable INST-MFA and tracer suggestions.");
             end
             BatchConfig.mustBeKnownMember( ...
@@ -362,6 +363,25 @@ classdef BatchConfig
                 'initialFlux.freeEffluxSeedSigmaMultiplier');
 
         end % validateInitialFlux
+
+        function config = migrateBrace(config)
+            % BRACE was stored as beta before it was named. Old scripts add
+            % beta to a new default config, so its values take precedence.
+            if ~isstruct(config) || ~isscalar(config)
+                return
+            end
+            if isfield(config, 'algorithm') && strcmpi(config.algorithm, 'beta')
+                config.algorithm = 'brace';
+            end
+            if isfield(config, 'beta')
+                if isfield(config, 'brace') && isstruct(config.beta)
+                    config.beta = openmebius.domain.batch.BatchConfig ...
+                        .fillMissingFields(config.beta, config.brace);
+                end
+                config.brace = config.beta;
+                config = rmfield(config, 'beta');
+            end
+        end % migrateBrace
 
         function config = migrateGridModes(config)
 

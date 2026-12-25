@@ -1,4 +1,4 @@
-classdef BetaLocalGeometry
+classdef BraceLocalGeometry
     % Geometry of the weighted residual in equality-reduced coordinates.
     % These projections affect only candidate generation, never pruning.
     properties (SetAccess = private)
@@ -7,7 +7,7 @@ classdef BetaLocalGeometry
     end
 
     methods
-        function obj = BetaLocalGeometry(effluxJacobian)
+        function obj = BraceLocalGeometry(effluxJacobian)
             % An internal step leaves every measured net efflux unchanged.
             % Even dependent measurements define just one row space.
             obj.EffluxDirections = orth(effluxJacobian');

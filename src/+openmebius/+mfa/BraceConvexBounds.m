@@ -1,4 +1,4 @@
-classdef BetaConvexBounds
+classdef BraceConvexBounds
     % Scaled convex relaxation on a finite box. A solver's primal
     % objective is never used for pruning or bound tightening.
     properties (SetAccess = private)
@@ -18,7 +18,7 @@ classdef BetaConvexBounds
     end
 
     methods
-        function obj = BetaConvexBounds(model, lo, hi)
+        function obj = BraceConvexBounds(model, lo, hi)
             [A, b, E, d] = model.matrices(lo, hi);
             % Eliminate constants, unused padding and unbounded variables.
             active = (any(A, 1)' | any(E, 1)' | model.Weight > 0) & ...

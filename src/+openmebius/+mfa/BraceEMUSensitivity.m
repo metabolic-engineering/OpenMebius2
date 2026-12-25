@@ -1,4 +1,4 @@
-classdef BetaEMUSensitivity
+classdef BraceEMUSensitivity
     % Differentiate A X = B Y in reduced flux coordinates. All directions
     % and mass bins share a single backslash per DM diagonal block.
     properties (SetAccess = private)
@@ -9,7 +9,7 @@ classdef BetaEMUSensitivity
     end
 
     methods
-        function obj = BetaEMUSensitivity(objective, map)
+        function obj = BraceEMUSensitivity(objective, map)
             net = objective.Model.getEMUNetworkSnapshot();
             obj.Network = net;
             obj.Count = size(map, 2);

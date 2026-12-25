@@ -119,7 +119,7 @@ classdef RunConfigActionTest < matlab.unittest.TestCase
             end
         end
 
-        function betaSettingsAreEditableAndPersistInBothApps(testCase)
+        function braceSettingsAreEditableAndPersistInBothApps(testCase)
             for constructor = {@RunConfig, @RunConfig_exported}
                 batch = helpers.RunConfigBatchStub();
                 session = RunConfigActionTest.createSession(batch);
@@ -133,17 +133,17 @@ classdef RunConfigActionTest < matlab.unittest.TestCase
                     testCase.verifyEqual(string(app.GridLayout25_2.Visible),"off");
                     testCase.verifyEqual(string(app.IterationSpinner.Enable),"on");
                 end
-                testCase.verifyTrue(ismember("Beta version", string(dropdown.Items)));
-                dropdown.Value = 'Beta version';
+                testCase.verifyTrue(ismember("BRACE", string(dropdown.Items)));
+                dropdown.Value = 'BRACE';
                 dropdown.ValueChangedFcn([], []);
-                field = findall(app.BatchconfigUIFigure, 'Tag', 'Beta_maxNodes');
+                field = findall(app.BatchconfigUIFigure, 'Tag', 'Brace_maxNodes');
                 testCase.assertNumElements(field, 1);
                 testCase.verifyEqual(string(field.Parent.Visible), "on");
                 testCase.verifyEqual(string(app.GridLayout25_2.Visible), "off");
                 testCase.verifyEqual(string(app.GridLayout10_17.Visible), "off");
                 testCase.verifyEqual(string(app.IterationSpinner.Enable), "off");
                 field.Value = 71;
-                verification = findall(app.BatchconfigUIFigure,'Tag','Beta_verificationNodes');
+                verification = findall(app.BatchconfigUIFigure,'Tag','Brace_verificationNodes');
                 testCase.assertNumElements(verification,1);
                 verification.Value = 23;
                 dropdown.Value = 'SQP';
@@ -152,14 +152,14 @@ classdef RunConfigActionTest < matlab.unittest.TestCase
                 testCase.verifyEqual(string(app.GridLayout25_2.Visible), "on");
                 testCase.verifyEqual(string(app.GridLayout10_17.Visible), "on");
                 testCase.verifyEqual(string(app.IterationSpinner.Enable), "on");
-                dropdown.Value = 'Beta version';
+                dropdown.Value = 'BRACE';
                 dropdown.ValueChangedFcn([], []);
                 callback = app.OptimizationCloseButton.ButtonPushedFcn;
                 callback([], []);
                 testCase.verifyFalse(isvalid(app));
-                testCase.verifyEqual(batch.Config.algorithm, 'beta');
-                testCase.verifyEqual(batch.Config.beta.maxNodes, 71);
-                testCase.verifyEqual(batch.Config.beta.verificationNodes,23);
+                testCase.verifyEqual(batch.Config.algorithm, 'brace');
+                testCase.verifyEqual(batch.Config.brace.maxNodes, 71);
+                testCase.verifyEqual(batch.Config.brace.verificationNodes,23);
                 clear cleanup
             end
         end

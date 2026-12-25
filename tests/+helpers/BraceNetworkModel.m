@@ -1,10 +1,10 @@
-classdef BetaNetworkModel
+classdef BraceNetworkModel
     % Two parallel inputs with a measured net efflux.
     properties
         Snapshot
     end
     methods
-        function obj = BetaNetworkModel(options)
+        function obj = BraceNetworkModel(options)
             arguments
                 options.Convolution = false
                 options.Singular = false

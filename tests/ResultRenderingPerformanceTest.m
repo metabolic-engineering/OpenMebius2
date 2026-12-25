@@ -13,10 +13,10 @@ classdef ResultRenderingPerformanceTest < matlab.unittest.TestCase
         end
     end
     methods (Test)
-        function betaShowsBudgetAndResetsForOrdinaryBatches(testCase)
+        function braceShowsBudgetAndResetsForOrdinaryBatches(testCase)
             import openmebius.presentation.result.ResultPlotRenderer
             ax = testCase.Axes;
-            data = struct("Title", "Beta_test", "BetaTrace", ...
+            data = struct("Title", "BRACE_test", "BraceTrace", ...
                 [0.1 1 1 4 0 4 0.01 1 0; 0.4 3 5 2 1 1 0.01 2 2]);
             ResultPlotRenderer.beta(ax, data, false);
             testCase.verifyTrue(contains(ax.Title.String, "node limit"));
@@ -25,7 +25,7 @@ classdef ResultRenderingPerformanceTest < matlab.unittest.TestCase
             testCase.verifyEqual(ax.Children, before);
             ResultPlotRenderer.beta(ax, data, true);
             testCase.verifyEqual(ax.YScale, 'log');
-            data.BetaTrace = [0.1 1 1 2 2 0 0.01 0 1];
+            data.BraceTrace = [0.1 1 1 2 2 0 0.01 0 1];
             ResultPlotRenderer.beta(ax, data, true);
             testCase.verifyTrue(contains(ax.Title.String, "gap met"));
             testCase.verifyEqual(ax.YScale, 'linear');

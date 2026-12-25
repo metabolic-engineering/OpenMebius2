@@ -12,12 +12,12 @@ classdef Hdf5ResultRepositoryTest < matlab.unittest.TestCase
 
     methods (Test)
 
-        function betaTraceSurvivesIterationCheckpointAndReload(testCase)
+        function braceTraceSurvivesIterationCheckpointAndReload(testCase)
             folder = string(tempname);
             mkdir(folder);
             testCase.addTeardown(@() Hdf5ResultRepositoryTest.removeDirectory(folder));
             location = openmebius.domain.result.ResultLocation.fromDirectory(folder);
-            id = "beta";
+            id = "brace";
             path = location.resultFile(id);
             repository = openmebius.infrastructure.result.Hdf5ResultRepository();
             writer = openmebius.infrastructure.result.MFAResultCheckpointWriter(Repository = repository);
@@ -26,7 +26,7 @@ classdef Hdf5ResultRepositoryTest < matlab.unittest.TestCase
                 "nodes",7,"seconds",1,"witnessVerified",true,"verified",false);
             fit = openmebius.mfa.MFAIterationResult(IndependentValues = 1, Flux = [1; 2], ...
                 MDV = [0.2; 0.8], ObjectiveValue = 2, ExitFlag = 0, ...
-                Output = struct("betaTrace", trace,"certificate",c));
+                Output = struct("braceTrace", trace,"certificate",c));
             checkpoint = writer.createIterationCheckpoint(1, fit);
             [ok, message] = writer.writeIteration(path, checkpoint);
             testCase.assertTrue(ok, message);
@@ -35,9 +35,18 @@ classdef Hdf5ResultRepositoryTest < matlab.unittest.TestCase
             repository.writeDataset(path, "/threshold", 5, DataType = "double");
             repository.writeDataset(path, "/RSSIndex", 1, DataType = "double");
             data = repository.readOptimizationState(location, id);
-            testCase.verifyEqual(data.BetaTrace, trace);
-            testCase.verifyEqual(data.BetaCertificate,[0.5 2.1 1.6 0.1 7 1 1 0]);
+            testCase.verifyEqual(data.BraceTrace, trace);
+            testCase.verifyEqual(data.BraceCertificate,[0.5 2.1 1.6 0.1 7 1 1 0]);
             testCase.verifyEqual(data.ExitFlags, 0);
+
+            % Results saved before BRACE was named use the prefix beta.
+            file = H5F.open(path, 'H5F_ACC_RDWR', 'H5P_DEFAULT');
+            for name = ["Trace", "Certificate"]
+                H5L.move(file, "/fluxResult/0001/brace" + name, ...
+                    file, "/fluxResult/0001/beta" + name, 'H5P_DEFAULT', 'H5P_DEFAULT');
+            end
+            H5F.close(file);
+            testCase.verifyEqual(repository.readOptimizationState(location, id), data);
         end
 
         function writeDatasetCreatesHdf5Dataset(testCase)

@@ -75,7 +75,7 @@ classdef MFAConfidenceIntervalWorkflow
                 settings.ConfidenceIntervalSettings.Method == ...
                 openmebius.mfa ...
                 .ConfidenceIntervalMethod.GridSearch;
-            isBeta = settings.IterationSettings.SolverOptions.Algorithm == "beta";
+            isBrace = settings.IterationSettings.SolverOptions.Algorithm == "brace";
             isInstationary = settings.IterationSettings.AnalysisMode.isInstationary();
 
             if ~isempty(runContext.InitialResult)
@@ -111,17 +111,17 @@ classdef MFAConfidenceIntervalWorkflow
                 % UI and application notification callbacks are not
                 % guaranteed to be executable on parallel workers.
                 profileReporter = @(~, ~) [];
-            elseif isGridSearch && (isInstationary || isBeta)
+            elseif isGridSearch && (isInstationary || isBrace)
                 % A serial refit by a dedicated solver can take minutes.
                 profileOptions = {'CancellationRequested', options.CancellationRequested};
             end
 
-            if isBeta && hasFluxDistribution && (isGridSearch || isMonteCarlo)
+            if isBrace && hasFluxDistribution && (isGridSearch || isMonteCarlo)
                 unit = "grid point";
                 if isMonteCarlo
                     unit = "Monte Carlo sample";
                 end
-                reporter("info", "Beta refits each " + unit + ...
+                reporter("info", "BRACE refits each " + unit + ...
                     " with one bounded search.");
             end
 
@@ -173,12 +173,12 @@ classdef MFAConfidenceIntervalWorkflow
                 CancellationRequested = ...
                 options.CancellationRequested);
 
-            if isGridSearch && (isInstationary || isBeta) && ...
+            if isGridSearch && (isInstationary || isBrace) && ...
                     result.IsCalculated && ~result.IsCanceled
                 label = "INST";
                 article = "An";
-                if isBeta
-                    label = "Beta";
+                if isBrace
+                    label = "BRACE";
                     article = "A";
                 end
                 unresolved = obj.describeUnresolvedEndpoints(model, result);
@@ -431,13 +431,13 @@ classdef MFAConfidenceIntervalWorkflow
     methods (Static, Access = private)
 
         function result = runRefit(refit, input)
-            % Beta raises an error when a refit has no regular feasible
+            % BRACE raises an error when a refit has no regular feasible
             % solution, for example when a fixed rate forces zero turnover.
             % Record a failed refit instead of stopping the whole interval.
             % The grid point stays unresolved and the Monte Carlo sample
             % is excluded.
 
-            if input.Settings.SolverOptions.Algorithm ~= "beta"
+            if input.Settings.SolverOptions.Algorithm ~= "brace"
                 result = refit();
                 return
             end
@@ -446,9 +446,9 @@ classdef MFAConfidenceIntervalWorkflow
                 result = refit();
             catch exception
                 if ~ismember(string(exception.identifier), [ ...
-                        "OpenMebius2:Beta:Infeasible", ...
-                        "OpenMebius2:Beta:NoRegularFit", ...
-                        "OpenMebius2:Beta:InconsistentBounds"])
+                        "OpenMebius2:BRACE:Infeasible", ...
+                        "OpenMebius2:BRACE:NoRegularFit", ...
+                        "OpenMebius2:BRACE:InconsistentBounds"])
                     rethrow(exception)
                 end
                 problem = input.Problem;

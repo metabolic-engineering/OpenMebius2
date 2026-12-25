@@ -64,19 +64,19 @@ classdef SteadyStateOptionsMapperTest < matlab.unittest.TestCase
 
         end
 
-        function mapsFluxBoundsForBetaOnly(testCase)
+        function mapsFluxBoundsForBraceOnly(testCase)
 
             config = openmebius.domain.batch.BatchConfig.defaultConfig();
             config.fluxLB = -100;
             config.fluxUB = 200;
             map = @openmebius.application.analysis ...
                 .SteadyStateOptionsMapper.fromBatchConfig;
-            testCase.verifyEmpty(map(config).BetaFluxLimits);
-            config.algorithm = 'beta';
+            testCase.verifyEmpty(map(config).BraceFluxLimits);
+            config.algorithm = 'brace';
             options = map(config);
-            testCase.verifyEqual(options.BetaFluxLimits, [-100 200]);
+            testCase.verifyEqual(options.BraceFluxLimits, [-100 200]);
             testCase.verifyEmpty( ...
-                options.withoutBetaVerification().BetaFluxLimits);
+                options.withoutBraceVerification().BraceFluxLimits);
 
         end
 

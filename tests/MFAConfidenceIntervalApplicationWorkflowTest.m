@@ -275,16 +275,16 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             testCase.verifyTrue(isnan(result.LowerBounds) && isnan(result.UpperBounds));
         end
 
-        function betaGridSearchRefitsEachPointOnceWithoutVerification(testCase)
+        function braceGridSearchRefitsEachPointOnceWithoutVerification(testCase)
             context = testCase.analysisContext();
             fit = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
                 Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=1,ExitFlag=1);
             service = helpers.MFAIterationServiceStub(fit);
             cancel = @() false;
-            [result,observer] = testCase.runBetaCI(context,service,'Grid search',cancel);
+            [result,observer] = testCase.runBraceCI(context,service,'Grid search',cancel);
             testCase.assertFalse(result.IsError,result.ErrorMessage);
             testCase.verifyEqual(result.Method,"Grid search");
-            testCase.verifyFalse(isfield(result.Output,"betaBrackets"));
+            testCase.verifyFalse(isfield(result.Output,"braceBrackets"));
             % Fixed delta 1 from 0.8 within [0, 10]: 0, 0.8, 1.8, then the
             % accepted profile extends in steps of 1 to the FVA bound.
             profile = result.Output.profile;
@@ -294,59 +294,59 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             testCase.verifyEqual(service.CallCount,numel(profile.FixedFluxValues));
             testCase.verifyEqual([result.LowerBounds result.UpperBounds],[0 10]);
             solver = service.LastInput.Settings.SolverOptions;
-            testCase.verifyEqual(solver.Algorithm,"beta");
-            testCase.verifyEqual(solver.BetaVerificationNodes,0);
-            testCase.verifyEmpty(solver.BetaFluxLimits);
+            testCase.verifyEqual(solver.Algorithm,"brace");
+            testCase.verifyEqual(solver.BraceVerificationNodes,0);
+            testCase.verifyEmpty(solver.BraceFluxLimits);
             testCase.verifyEqual(service.LastCancellationRequested,cancel);
             testCase.verifyTrue(any(observer.Messages == ...
-                "Beta refits each grid point with one bounded search."));
+                "BRACE refits each grid point with one bounded search."));
             testCase.verifyFalse(any(observer.Levels == "warning"));
         end
 
-        function betaRefitWithoutRegularFitLeavesEndpointsUnresolved(testCase)
+        function braceRefitWithoutRegularFitLeavesEndpointsUnresolved(testCase)
             context = testCase.analysisContext();
-            failure = MException("OpenMebius2:Beta:NoRegularFit", ...
+            failure = MException("OpenMebius2:BRACE:NoRegularFit", ...
                 "No feasible regular EMU solution was found.");
             service = helpers.MFAIterationServiceStub(failure);
-            [result,observer] = testCase.runBetaCI(context,service,'Grid search',@() false);
+            [result,observer] = testCase.runBraceCI(context,service,'Grid search',@() false);
             testCase.assertFalse(result.IsError,result.ErrorMessage);
             testCase.verifyTrue(result.IsCalculated);
             testCase.verifyTrue(all(isnan(result.Output.profile.MinimumSumOfSquares),"all"));
             testCase.verifyTrue(isnan(result.LowerBounds) && isnan(result.UpperBounds));
             warnings = observer.Messages(observer.Levels == "warning");
             testCase.verifyTrue(any(contains(warnings, ...
-                "Unresolved Beta profile endpoints are stored as NaN: r2 (lower and upper)")));
+                "Unresolved BRACE profile endpoints are stored as NaN: r2 (lower and upper)")));
         end
 
-        function unexpectedBetaErrorStillFailsTheInterval(testCase)
+        function unexpectedBraceErrorStillFailsTheInterval(testCase)
             context = testCase.analysisContext();
-            failure = MException("OpenMebius2:Beta:Unbounded", ...
-                "Beta requires finite flux bounds. Check FVA bounds.");
+            failure = MException("OpenMebius2:BRACE:Unbounded", ...
+                "BRACE requires finite flux bounds. Check FVA bounds.");
             service = helpers.MFAIterationServiceStub(failure);
-            result = testCase.runBetaCI(context,service,'Grid search',@() false);
+            result = testCase.runBraceCI(context,service,'Grid search',@() false);
             testCase.verifyTrue(result.IsError);
             testCase.verifyTrue(contains(result.ErrorMessage,"finite flux bounds"));
         end
 
-        function betaProfileBelowReferenceIsReported(testCase)
+        function braceProfileBelowReferenceIsReported(testCase)
             context = testCase.analysisContext();
             better = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
                 Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=0.5,ExitFlag=1);
             service = helpers.MFAIterationServiceStub(better);
-            [result,observer] = testCase.runBetaCI(context,service,'Grid search',@() false);
+            [result,observer] = testCase.runBraceCI(context,service,'Grid search',@() false);
             testCase.assertFalse(result.IsError,result.ErrorMessage);
             warnings = observer.Messages(observer.Levels == "warning");
             testCase.verifyTrue(any(contains(warnings, ...
-                "A Beta profile improved the reference RSS")));
+                "A BRACE profile improved the reference RSS")));
         end
 
-        function betaMonteCarloFitsEachSampleOnce(testCase)
+        function braceMonteCarloFitsEachSampleOnce(testCase)
             context = testCase.analysisContext();
             fit = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
                 Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=1,ExitFlag=1);
             service = helpers.MFAIterationServiceStub(fit);
             solver = helpers.ConfidenceIntervalSolverStub();
-            [result,observer] = testCase.runBetaCI(context,service,'Monte Carlo',@() false,solver);
+            [result,observer] = testCase.runBraceCI(context,service,'Monte Carlo',@() false,solver);
             testCase.assertFalse(result.IsError,result.ErrorMessage);
             testCase.verifyEqual(result.Method,"Monte Carlo");
             testCase.verifyTrue(result.IsCalculated);
@@ -354,19 +354,19 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             testCase.verifyEqual(solver.LastSettings.Procedure, ...
                 openmebius.mfa.MonteCarloOptimizationProcedure.SingleRun);
             testCase.verifyEqual(service.CallCount,1);
-            testCase.verifyEqual(service.LastInput.Settings.SolverOptions.BetaVerificationNodes,0);
+            testCase.verifyEqual(service.LastInput.Settings.SolverOptions.BraceVerificationNodes,0);
             testCase.verifyTrue(any(observer.Messages == ...
-                "Beta refits each Monte Carlo sample with one bounded search."));
+                "BRACE refits each Monte Carlo sample with one bounded search."));
             testCase.verifyFalse(any(observer.Levels == "warning"));
         end
 
-        function betaMonteCarloSampleWithoutFitIsExcluded(testCase)
+        function braceMonteCarloSampleWithoutFitIsExcluded(testCase)
             context = testCase.analysisContext();
-            failure = MException("OpenMebius2:Beta:NoRegularFit", ...
+            failure = MException("OpenMebius2:BRACE:NoRegularFit", ...
                 "No feasible regular EMU solution was found.");
             service = helpers.MFAIterationServiceStub(failure);
             solver = helpers.ConfidenceIntervalSolverStub();
-            [result,observer] = testCase.runBetaCI(context,service,'Monte Carlo',@() false,solver);
+            [result,observer] = testCase.runBraceCI(context,service,'Monte Carlo',@() false,solver);
             testCase.assertFalse(result.IsError,result.ErrorMessage);
             testCase.verifyTrue(all(isnan(result.Output.flux)));
             warnings = observer.Messages(observer.Levels == "warning");
@@ -576,7 +576,7 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
                 preparation,PersistResult=false,MessageReporter=@(level,msg) observer.report(level,msg));
         end
 
-        function [result,observer] = runBetaCI(context,service,method,cancel,monteCarloSolver)
+        function [result,observer] = runBraceCI(context,service,method,cancel,monteCarloSolver)
             session = helpers.MFAResultSessionStub();
             session.Progress.markFluxDistributionCompleted();
             preparation = openmebius.application.analysis.MFAInputPreparationResult( ...
@@ -589,8 +589,8 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             workflow = openmebius.application.analysis.MFAConfidenceIntervalWorkflow( ...
                 ConfidenceIntervalWorkflow=intervals,MFAIterationService=service);
             cfg = openmebius.domain.batch.BatchConfig.defaultConfig();
-            cfg.algorithm = 'beta';
-            cfg.beta.verificationNodes = 7;
+            cfg.algorithm = 'brace';
+            cfg.brace.verificationNodes = 7;
             cfg.isCalcCI = true;
             cfg.CIConf.algorithm = method;
             cfg.CIConf.grid.executionMode = 'serial';

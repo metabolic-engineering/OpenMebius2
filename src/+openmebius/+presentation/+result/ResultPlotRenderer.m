@@ -304,18 +304,20 @@ classdef ResultPlotRenderer
         end
 
         function beta(ax, data, showGap)
+            % Plots a BRACE search. OpenMebius2.mlapp uses the former name
+            % for this method and the plot kinds beta-bounds and beta-gap.
             import openmebius.presentation.result.ResultPlotRenderer
-            state = ResultPlotRenderer.begin(ax, "beta-" + string(showGap));
+            state = ResultPlotRenderer.begin(ax, "brace-" + string(showGap));
             if state.Ready && isequaln(state.Data, data)
                 return
             end
-            trace = data.BetaTrace;
+            trace = data.BraceTrace;
             if isempty(trace) || size(trace, 2) ~= 9 || ~ismember(trace(end, 9), 1:6)
                 ResultPlotRenderer.clear(ax);
                 return
             end
             t = trace(:, 1);
-            status = openmebius.mfa.BetaSolver.statusText(trace(end, 9));
+            status = openmebius.mfa.BraceSolver.statusText(trace(end, 9));
             if showGap
                 y = trace(:, 6:7);
                 names = ["Remaining gap", "Tolerance"];
@@ -370,7 +372,7 @@ classdef ResultPlotRenderer
             else
                 state.Second.Marker = 'none';
             end
-            title(ax, "Beta  /  " + string(data.Title) + "  /  " + status, ...
+            title(ax, "BRACE  /  " + string(data.Title) + "  /  " + status, ...
                 'Interpreter', 'none', 'FontSize', 13);
             if showGap
                 summary = compose("Gap %.5g    Tolerance %.4g    %d evaluations", ...

@@ -439,9 +439,9 @@ classdef ResultPlotPresenter < handle
                 return
             end
 
-            if isfield(data, "BetaTrace")
+            if isfield(data, "BraceTrace")
                 plotData = struct("Kind", "beta-bounds", ...
-                    "BetaTrace", data.BetaTrace, "Title", batchName, ...
+                    "BraceTrace", data.BraceTrace, "Title", batchName, ...
                     "UseLogScale", useLogScale);
                 return
             end
@@ -490,9 +490,9 @@ classdef ResultPlotPresenter < handle
                 return
             end
 
-            if isfield(data, "BetaTrace")
+            if isfield(data, "BraceTrace")
                 plotData = struct("Kind", "beta-gap", ...
-                    "BetaTrace", data.BetaTrace, "Title", batchName);
+                    "BraceTrace", data.BraceTrace, "Title", batchName);
                 return
             end
 

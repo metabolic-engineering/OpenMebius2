@@ -1,6 +1,6 @@
-classdef BetaFluxLimits
-    % BETAFLUXLIMITS Reports flux bounds that hold back a Beta fit.
-    % Beta caps every one-way rate at fluxUB or -fluxLB. By default SQP
+classdef BraceFluxLimits
+    % BRACEFLUXLIMITS Reports flux bounds that hold back a BRACE fit.
+    % BRACE caps every one-way rate at fluxUB or -fluxLB. By default SQP
     % uses these values only for FVA and its starts, so it can reach a
     % lower RSS when an exchange is faster than the cap.
 
@@ -9,12 +9,12 @@ classdef BetaFluxLimits
         function reached = report(objective, map, flux, limits, tolerance, reporter)
             % Warn if wider bounds may lower the RSS by more than the gap
             % tolerance, or if a bound sets a net rate.
-            reached = openmebius.mfa.BetaFluxLimits.reached( ...
+            reached = openmebius.mfa.BraceFluxLimits.reached( ...
                 objective, map, flux, limits);
             if isempty(reached.effect)
                 return
             end
-            text = "Beta reached the FVA flux bounds " + ...
+            text = "BRACE reached the FVA flux bounds " + ...
                 compose("[%g, %g]", limits) + " at ";
             relevant = ~(reached.effect <= tolerance);  % True for NaN
             if ~any(relevant)
@@ -83,7 +83,7 @@ classdef BetaFluxLimits
             for k = find(~isNet)'
                 exchange([index(k), partner(index(k))], k) = 1;
             end
-            sensitivity = openmebius.mfa.BetaEMUSensitivity(objective, exchange);
+            sensitivity = openmebius.mfa.BraceEMUSensitivity(objective, exchange);
             [J, residual] = sensitivity.evaluate(objective, flux);
             effect = max(0, -2 * J' * residual) .* max(1, caps(index));
             effect(isNet) = NaN;

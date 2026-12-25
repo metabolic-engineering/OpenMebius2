@@ -45,7 +45,7 @@ classdef MFAIterationService
             reporter.reportSettings(settings);
 
             extra = {};
-            if settings.SolverOptions.Algorithm == "beta" || startsWith(settings.SolverOptions.Algorithm,"inst-")
+            if settings.SolverOptions.Algorithm == "brace" || startsWith(settings.SolverOptions.Algorithm,"inst-")
                 extra = {'CancellationRequested', options.CancellationRequested};
             end
             iterationResult = obj.Runner.run( ...

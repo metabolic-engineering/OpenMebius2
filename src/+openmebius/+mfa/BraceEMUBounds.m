@@ -1,5 +1,5 @@
-classdef BetaEMUBounds
-    % BETAEMUBOUNDS Interval relaxation of the steady DM block equations.
+classdef BraceEMUBounds
+    % BRACEEMUBOUNDS Interval relaxation of the steady DM block equations.
     % The distance to the resulting observation box bounds the weighted
     % RSS from below. The convex relaxation independently checks which
     % blocks preserve normalized nonnegative distributions.
@@ -12,7 +12,7 @@ classdef BetaEMUBounds
     end
 
     methods
-        function obj = BetaEMUBounds(objective)
+        function obj = BraceEMUBounds(objective)
             obj.Objective = objective;
             obj.Network = objective.Model.getEMUNetworkSnapshot();
             [obj.Targets, obj.ReplicateRSS] = obj.groupMeasurements();
