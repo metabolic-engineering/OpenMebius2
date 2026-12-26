@@ -289,14 +289,14 @@ classdef InstationarySolver
             function dr = forward(direction)
                 tangents = tangents+1;
                 dy = engine.tangent(tape,map*direction);
-                dr = [reshape(dy(mask,:)/sigma,[],1);efflux*direction];
+                dr = [dy(mask)/sigma;efflux*direction];
             end
 
             function g = reverse(w)
                 adjoints = adjoints+1;
-                count = nnz(mask)*size(mdv,2);
+                count = nnz(mask);
                 weights = zeros(size(mdv));
-                weights(mask,:) = reshape(w(1:count),nnz(mask),size(mdv,2))/sigma;
+                weights(mask) = w(1:count)/sigma;
                 g = map'*engine.adjoint(tape,weights) + efflux'*w(count+1:end);
             end
 

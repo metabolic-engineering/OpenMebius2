@@ -28,7 +28,7 @@ classdef MFAInputValidatorStub < handle
 
         end
 
-        function result = validateMDV(obj, ~, ~, ~)
+        function result = validateMDV(obj, varargin)
 
             obj.MDVCallCount = obj.MDVCallCount + 1;
             result = obj.MDVResult;

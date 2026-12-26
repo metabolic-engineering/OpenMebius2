@@ -378,6 +378,10 @@ classdef ResultInformationService
                 return
             end
 
+            if isvector(labels) && numel(labels) == rowCount
+                labels = repmat(labels(:), 1, experimentCount);
+            end
+
             if ~isequal(size(labels), size(experimental)) || ...
                     ~isequal(size(mask), size(experimental))
                 return

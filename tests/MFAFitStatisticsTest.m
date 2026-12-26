@@ -119,6 +119,18 @@ classdef MFAFitStatisticsTest < matlab.unittest.TestCase
 
         end
 
+        function countsExperimentSpecificSelection(testCase)
+
+            [~, degreesOfFreedom] = openmebius.mfa.MFAFitStatistics() ...
+                .chiSquareThreshold( ...
+                1, ["A"; "A"; "A"; "B"; "B"], ...
+                logical([1, 0; 1, 0; 1, 0; 1, 1; 1, 1]), 0.05, ...
+                ExperimentCount = 2);
+
+            testCase.verifyEqual(degreesOfFreedom, 3);
+
+        end
+
         function freedRatesKeepResidualDegreesOfFreedom(testCase)
 
             % A freed rate adds one fitted flux and one measured value.

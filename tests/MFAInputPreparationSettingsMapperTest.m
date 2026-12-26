@@ -88,6 +88,32 @@ classdef MFAInputPreparationSettingsMapperTest < ...
 
         end
 
+        function preservesExperimentSpecificSelectionThroughJson(testCase)
+
+            for fragments = {["B"; "A"], "A"}
+                expected = true(numel(fragments{1}), 2);
+                expected(1, 2) = false;
+                config = openmebius.domain.batch.BatchConfig ...
+                    .defaultConfig();
+                config.MS.fragment = 'custom';
+                config.MS.fragmentList = fragments{1};
+                config.MS.customFragment = expected;
+                config.MS.expList = ["E1", "E2"];
+                config = openmebius.domain.batch.BatchConfig.normalize( ...
+                    jsondecode(jsonencode(config)));
+
+                settings = openmebius.application.analysis ...
+                    .MFAInputPreparationSettingsMapper ...
+                    .fromBatchConfig(config);
+
+                selection = settings.FragmentSelection;
+                testCase.verifyEqual(selection.SelectedMask, expected);
+                testCase.verifyEqual( ...
+                    selection.ExperimentNames, ["E1"; "E2"]);
+            end
+
+        end
+
         function rejectsUnknownFragmentSelectionMode(testCase)
 
             testCase.verifyError( ...

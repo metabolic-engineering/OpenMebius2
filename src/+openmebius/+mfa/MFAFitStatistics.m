@@ -151,6 +151,10 @@ classdef MFAFitStatistics
             if isvector(fragmentLabels) && isvector(fragmentMask)
                 fragmentLabels = fragmentLabels(:);
                 fragmentMask = fragmentMask(:);
+            elseif iscolumn(fragmentLabels) && ...
+                    numel(fragmentLabels) == size(fragmentMask, 1)
+                fragmentLabels = repmat( ...
+                    fragmentLabels, 1, size(fragmentMask, 2));
             end
 
             if ~isequal(size(fragmentLabels), size(fragmentMask))

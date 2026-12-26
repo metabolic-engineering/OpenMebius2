@@ -92,6 +92,20 @@ classdef ResultInformationServiceTest < matlab.unittest.TestCase
 
         end
 
+        function countsExperimentSpecificSelection(testCase)
+
+            workspace = helpers.ResultInformationWorkspaceStub();
+            workspace.Data = ResultInformationServiceTest.resultData();
+            workspace.Data.MDVFragMask = int8([1, 0; 1, 0; 1, 1; 1, 1]);
+
+            information = openmebius.application.result ...
+                .ResultInformationService().load( ...
+                workspace, "batch-1", "name", 1);
+
+            testCase.verifyEqual(information.MDVDegreesOfFreedom, 3);
+
+        end
+
         function supportsLegacyResultWithoutMetadata(testCase)
 
             workspace = helpers.ResultInformationWorkspaceStub();

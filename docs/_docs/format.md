@@ -221,6 +221,16 @@ The current Batch schema is version 2:
 `contentHash` is not shown in the GUI and represents semantic analysis inputs;
 it excludes random state and transient runtime fields.
 
+`MS.fragment` is `all` for the model selection (`Used` in the MS sheet) or
+`custom` for a batch-specific selection. For `custom`, `MS.customFragment` has
+one row per entry of `MS.fragmentList` and one column per entry of `MS.expList`,
+so parallel labeling experiments and time points can use different fragments.
+Columns are matched to the batch experiments by name; a run stops if an
+experiment has no column. A run also stops, naming the fragments and
+experiments, if a selected biomass-corrected MDV is missing.
+In the result file `/MDVFragMask` has one column if all experiments share the
+selection, otherwise one column per experiment.
+
 `optimizationExecutionMode` selects `serial` or `parallel` execution of nonlinear
 optimization starts. Missing values default to `parallel`, preserving existing
 projects. The public MATLAB API supplies `serial` in its default configuration.

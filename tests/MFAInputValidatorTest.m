@@ -210,6 +210,23 @@ classdef MFAInputValidatorTest < matlab.unittest.TestCase
 
         end
 
+        function checksMissingValuesPerExperiment(testCase)
+
+            validator = openmebius.mfa.MFAInputValidator();
+            values = [NaN, 0.4; NaN, 0.6];
+
+            accepted = validator.validateMDV( ...
+                values, ["A"; "A"], logical([0, 1; 0, 1]));
+            rejected = validator.validateMDV( ...
+                values, ["A"; "A"], true(2, 1), ...
+                ExperimentNames = ["E1"; "E2"]);
+
+            testCase.verifyTrue(accepted.IsValid);
+            testCase.verifyFalse(rejected.IsValid);
+            testCase.verifySubstring(rejected.ErrorMessage, "A (E1)");
+
+        end
+
         function rejectsMismatchedMDVMetadata(testCase)
 
             validator = openmebius.mfa.MFAInputValidator();
