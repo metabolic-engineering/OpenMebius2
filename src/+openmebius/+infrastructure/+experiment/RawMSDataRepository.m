@@ -58,7 +58,7 @@ classdef RawMSDataRepository < handle
                     obj.Exporter.export(msTable, workbookFile);
                     report.ImportedFiles(end + 1, 1) = workbookName;
                     report.Messages(end + 1, 1) = ...
-                        "Raw MS data imported successfully: " + workbookName;
+                        "Imported raw MS data: " + workbookName;
                 catch exception
                     failures(end + 1, 1) = ...
                         sourceName + ": " + string(exception.message); %#ok<AGROW>

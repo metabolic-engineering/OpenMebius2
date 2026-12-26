@@ -143,12 +143,10 @@ classdef MFAWorkflowTest < matlab.unittest.TestCase
                 observer.report(level, message));
 
             resourceMessage = observer.Messages(contains( ...
-                observer.Messages, "Optimization resources:"));
+                observer.Messages, "Resources: CPU "));
             testCase.verifyNumElements(resourceMessage, 1);
-            testCase.verifyTrue(contains( ...
-                resourceMessage, "configuredWorkers=12"));
-            testCase.verifyTrue(contains(resourceMessage, "workers=1"));
-            testCase.verifyTrue(contains(resourceMessage, "iterations=2"));
+            testCase.verifyTrue(contains(resourceMessage, "workers 1/12"));
+            testCase.verifyTrue(contains(resourceMessage, "iterations 2."));
 
         end
 

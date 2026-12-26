@@ -89,7 +89,7 @@ classdef NotificationDispatcherTest < matlab.unittest.TestCase
 
         end
 
-        function passiveInfoAvoidsAlertConsoleAndSlack(testCase)
+        function passiveInfoOnlyGoesToFileByDefault(testCase)
 
             dispatcher = openmebius.infrastructure.notification ...
                 .NotificationDispatcher();
@@ -108,10 +108,79 @@ classdef NotificationDispatcherTest < matlab.unittest.TestCase
                 "Loaded.", "info", EventId = "event-2"));
 
             testCase.verifyEqual(fileSink.count(), 1);
-            testCase.verifyEqual(logSink.count(), 1);
+            testCase.verifyEqual(logSink.count(), 0);
             testCase.verifyEqual(alertSink.count(), 0);
             testCase.verifyEqual(consoleSink.count(), 0);
             testCase.verifyEqual(slackSink.count(), 0);
+
+        end
+
+        function desktopShowsOutcomesAndNoticesButSkipsProgress(testCase)
+
+            import openmebius.core.notification.Message
+            import openmebius.infrastructure.notification.RoutingPolicy
+
+            policy = RoutingPolicy();
+            for level = ["success", "notice", "warning", "error", "fatal"]
+                testCase.verifyTrue(policy.shouldRoute( ...
+                    Message("Outcome", level), "ui-log"), level);
+            end
+
+            progress = Message("1/5", "notice", Kind = "progress");
+            testCase.verifyFalse(policy.shouldRoute(progress, "ui-log"));
+            testCase.verifyTrue(policy.shouldRoute(progress, "file"));
+            testCase.verifyFalse(policy.shouldRoute( ...
+                Message("Details", "warning", Audience = "developer"), "ui-log"));
+
+            verbose = RoutingPolicy(DeveloperMode = true);
+            testCase.verifyTrue(verbose.shouldRoute( ...
+                Message("Reloaded", "info"), "ui-log"));
+
+        end
+
+        function uiShowsBatchAndSummaryInfoWithoutChangingLevel(testCase)
+
+            import openmebius.core.notification.Message
+            import openmebius.infrastructure.notification.RoutingPolicy
+            import openmebius.presentation.notification.Notification
+
+            policy = RoutingPolicy();
+            summary = Notification.summary("Project saved.");
+            testCase.verifyEqual(summary.Level, "info");
+            testCase.verifyTrue(policy.shouldRoute(summary.toMessage(), "ui-log"));
+            for code = ["batch.status", "batch.completed", "batch.canceled", ...
+                    "analysis.phase", "analysis.fit"]
+                event = Message("Batch", "info", Code = code);
+                testCase.verifyTrue(policy.shouldRoute(event, "ui-log"), code);
+                testCase.verifyTrue(policy.shouldRoute(event, "file"), code);
+            end
+            directory = Message("Path", "info", Code = "analysis.directory");
+            testCase.verifyFalse(policy.shouldRoute(directory, "ui-log"));
+            testCase.verifyTrue(policy.shouldRoute(directory, "file"));
+            policy.UiLogMinimumLevel = "warning";
+            testCase.verifyFalse(policy.shouldRoute(summary.toMessage(), "ui-log"));
+
+        end
+
+        function developerDiagnosticsStayInFileOnDesktop(testCase)
+
+            import openmebius.core.notification.Message
+            import openmebius.infrastructure.notification.RoutingPolicy
+
+            diagnostic = Message("Invalid row", "error", ...
+                Audience = "developer", Kind = "diagnostic");
+            policy = RoutingPolicy();
+            testCase.verifyTrue(policy.shouldRoute(diagnostic, "file"));
+            testCase.verifyFalse(policy.shouldRoute(diagnostic, "ui-log"));
+            testCase.verifyFalse(policy.shouldRoute(diagnostic, "console"));
+            testCase.verifyTrue(policy.shouldRoute( ...
+                Message("Invalid row", "error"), "console"));
+
+            policy.DeveloperMode = true;
+            testCase.verifyTrue(policy.shouldRoute(diagnostic, "console"));
+            testCase.verifyTrue(policy.shouldRoute(diagnostic, "ui-log"));
+            cli = RoutingPolicy(Mode = "cli");
+            testCase.verifyTrue(cli.shouldRoute(diagnostic, "console"));
 
         end
 
@@ -147,9 +216,9 @@ classdef NotificationDispatcherTest < matlab.unittest.TestCase
             dispatcher.addSink(surviving);
 
             dispatcher.publish(openmebius.core.notification.Message( ...
-                "Message", "info", EventId = "event-3"));
+                "Message", "notice", EventId = "event-3"));
             dispatcher.publish(openmebius.core.notification.Message( ...
-                "Second message", "info", EventId = "event-4"));
+                "Second message", "notice", EventId = "event-4"));
 
             testCase.verifyEqual(failing.attemptCount(), 1);
             testCase.verifyEqual(surviving.count(), 2);

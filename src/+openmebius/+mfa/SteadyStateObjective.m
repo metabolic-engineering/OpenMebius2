@@ -2,6 +2,10 @@ classdef SteadyStateObjective
     % STEADYSTATEOBJECTIVE
     % Evaluates steady-state MDV and free-efflux residuals.
 
+    properties (Constant)
+        MDVValidityTolerance = 1e-3
+    end
+
     properties (SetAccess = private)
         Problem
         RightHandSide (:, 1) double
@@ -72,6 +76,17 @@ classdef SteadyStateObjective
 
         end % constructor
 
+        function obj = withFluxInequality(obj, row, limit)
+            % Value copy for profiling an entire tail of a linear contrast.
+            p = obj.Problem;
+            obj.Problem = openmebius.mfa.MFAProblem( ...
+                Stoichiometry=p.Stoichiometry, RightHandSide=p.RightHandSide, ...
+                LowerBounds=p.LowerBounds, UpperBounds=p.UpperBounds, ...
+                IndependentMask=p.IndependentMask, BoundaryReactionMask=p.BoundaryReactionMask, ...
+                FluxInequalityMatrix=[p.FluxInequalityMatrix; row], ...
+                FluxInequalityRightHandSide=[p.FluxInequalityRightHandSide; limit]);
+        end
+
         function rss = evaluate(obj, independentValues)
 
             arguments
@@ -93,6 +108,13 @@ classdef SteadyStateObjective
                 flux (:, 1) double
             end
 
+            residual = obj.residuals(flux);
+            rss = sum(residual .^ 2);
+
+        end % evaluateFlux
+
+        function [residual, predictedMDV] = residuals(obj, flux)
+
             predictedMDV = obj.MDVPredictor.predictByExperiment( ...
                 obj.Model, flux, obj.SubstrateEMUs);
 
@@ -107,10 +129,9 @@ classdef SteadyStateObjective
                 (predictedMDV(obj.FragmentMask, :) - ...
                 obj.ExperimentalMDV(obj.FragmentMask, :)) ./ ...
                 obj.MeasurementStandardDeviation;
-            rss = sum(residual .^ 2, "all") + ...
-                obj.EffluxPenalty.evaluate(flux);
+            residual = [residual(:); obj.EffluxPenalty.residuals(flux)];
 
-        end % evaluateFlux
+        end % residuals
 
         function mdv = predictFlux(obj, flux)
 

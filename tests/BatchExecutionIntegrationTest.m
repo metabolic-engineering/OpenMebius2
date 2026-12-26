@@ -112,7 +112,7 @@ classdef BatchExecutionIntegrationTest < matlab.unittest.TestCase
             testCase.verifyTrue(result.isSuccess());
             testCase.verifyEqual( ...
                 string(updatedTable.config.status), "finished");
-            testCase.verifyEqual(observer.EventCount, 1);
+            testCase.verifyEqual(observer.EventCount, 2);
             testCase.verifyEqual( ...
                 observer.LastEvent.status, "finished");
             testCase.verifyEqual(observer.LastEvent.rate, 1);

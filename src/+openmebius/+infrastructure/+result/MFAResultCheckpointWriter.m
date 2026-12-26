@@ -46,6 +46,14 @@ classdef MFAResultCheckpointWriter
             value.RSS = iterationResult.ObjectiveValue;
             value.MDV = iterationResult.MDV;
             value.exitflag = iterationResult.ExitFlag;
+            if isfield(iterationResult.Output, 'braceTrace')
+                value.braceTrace = iterationResult.Output.braceTrace;
+            end
+            if isfield(iterationResult.Output,'certificate') && ~isempty(iterationResult.Output.certificate)
+                c = iterationResult.Output.certificate;
+                value.braceCertificate = [c.lowerBound c.upperBound c.gap c.tolerance ...
+                    c.nodes c.seconds c.witnessVerified c.verified];
+            end
             value.finiteDifferenceStepSize = stepSize;
             value.finiteDifferenceStepSizeCandidates = candidates;
             value.finiteDifferenceStepSizeObjectives = objectives;
@@ -335,6 +343,17 @@ classdef MFAResultCheckpointWriter
                 value.exitflag; ...
                 value.finiteDifferenceStepSize};
             dataTypes = repmat("double", numel(paths), 1);
+
+            if isfield(value, 'braceTrace')
+                paths(end + 1, 1) = basePath + "/braceTrace";
+                values{end + 1, 1} = value.braceTrace;
+                dataTypes(end + 1, 1) = "double";
+            end
+            if isfield(value,'braceCertificate')
+                paths(end + 1, 1) = basePath + "/braceCertificate";
+                values{end + 1, 1} = value.braceCertificate;
+                dataTypes(end + 1, 1) = "double";
+            end
 
             if ~isempty(value.finiteDifferenceStepSizeCandidates)
                 paths = [paths; ...

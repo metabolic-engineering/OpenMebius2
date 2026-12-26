@@ -38,13 +38,13 @@ classdef ReplayScriptRepository
             obj.assertNew(scriptFile, assets);
             [ok, message] = movefile(snapshot, assets);
             if ~ok
-                error("OpenMebius2:Replay:PublishFailed", "%s", message);
+                error("OpenMebius2:Replay:PublishFailed", "%s", strtrim(message));
             end
             [ok, message] = movefile(stagedScript, scriptFile);
             if ~ok
                 % Only remove the snapshot just created by this call.
                 obj.removeStage(assets);
-                error("OpenMebius2:Replay:PublishFailed", "%s", message);
+                error("OpenMebius2:Replay:PublishFailed", "%s", strtrim(message));
             end
             artifact = struct('ScriptFile', scriptFile, 'InputDirectory', assets, ...
                 'Seed', seed, 'BatchCount', height(batches));
@@ -119,7 +119,7 @@ classdef ReplayScriptRepository
         function copy(source, destination)
             [ok, message] = copyfile(source, destination);
             if ~ok
-                error("OpenMebius2:Replay:CopyFailed", "%s", message);
+                error("OpenMebius2:Replay:CopyFailed", "%s", strtrim(message));
             end
         end
 

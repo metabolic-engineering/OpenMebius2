@@ -13,6 +13,28 @@ classdef ResultRenderingPerformanceTest < matlab.unittest.TestCase
         end
     end
     methods (Test)
+        function braceShowsBudgetAndResetsForOrdinaryBatches(testCase)
+            import openmebius.presentation.result.ResultPlotRenderer
+            ax = testCase.Axes;
+            data = struct("Title", "BRACE_test", "BraceTrace", ...
+                [0.1 1 1 4 0 4 0.01 1 0; 0.4 3 5 2 1 1 0.01 2 2]);
+            ResultPlotRenderer.beta(ax, data, false);
+            testCase.verifyTrue(contains(ax.Title.String, "node limit"));
+            before = ax.Children;
+            ResultPlotRenderer.beta(ax, data, false);
+            testCase.verifyEqual(ax.Children, before);
+            ResultPlotRenderer.beta(ax, data, true);
+            testCase.verifyEqual(ax.YScale, 'log');
+            data.BraceTrace = [0.1 1 1 2 2 0 0.01 0 1];
+            ResultPlotRenderer.beta(ax, data, true);
+            testCase.verifyTrue(contains(ax.Title.String, "gap met"));
+            testCase.verifyEqual(ax.YScale, 'linear');
+            ResultPlotRenderer.optimizationRSS(ax, struct('RSS', [1; 2; 3], ...
+                'Threshold', 2, 'Title', "RSS", 'UseLogScale', false));
+            testCase.verifyEqual(string(ax.Title.String), "RSS");
+            testCase.verifyEmpty(findall(ax, 'Type', 'stair'));
+        end
+
         function sankeySwitchesBasisAndRestoresCartesianPlots(testCase)
             ax = testCase.Axes;
             flows = table(["Subs_Glc --> A"; "A --> Subs_Ace"; ""], [2; 1; 0.5], ...
@@ -134,6 +156,29 @@ classdef ResultRenderingPerformanceTest < matlab.unittest.TestCase
             testCase.verifyTrue(isvalid(group));
             testCase.verifyNumElements(findobj(group, 'Type', 'rectangle'), 1);
             testCase.verifyNumElements(findobj(group, '-regexp', 'Tag', 'RangePlotLegendDummy_'), 1);
+        end
+
+        function batchUpdatesKeepOtherIconGroups(testCase)
+            import openmebius.presentation.result.ResultTableRenderer
+
+            t = uitable(testCase.Figure, 'Data', (1:4)');
+            factory = @(key) uistyle('Icon', char(key));
+            rules = struct('Rows', {1, 2, 3, 4}, 'Columns', 1, ...
+                'StyleKey', {"success", "info", "info", "error"});
+            ResultTableRenderer.batchStyles(t, rules, factory);
+
+            change = rules(2);
+            change.StyleKey = "success";
+            ResultTableRenderer.updateBatchStyle(t, change, factory);
+            styles = t.StyleConfigurations;
+            testCase.verifyEqual(styles.TargetIndex, {[1 1; 2 1]; [3 1]; [4 1]});
+            ResultTableRenderer.updateBatchStyle(t, change, factory);
+            ResultTableRenderer.updateBatchStyle(t, rules([]), factory);
+            testCase.verifyEqual(t.StyleConfigurations, styles);
+
+            ResultTableRenderer.batchStyles(t, rules(1:2), factory);
+            ResultTableRenderer.updateBatchStyle(t, change, factory);
+            testCase.verifyEqual(t.StyleConfigurations.TargetIndex, {[1 1; 2 1]});
         end
 
         function indexUpdatesValuesAndGroupsStyles(testCase)

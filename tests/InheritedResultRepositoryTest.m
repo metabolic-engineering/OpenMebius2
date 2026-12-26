@@ -227,6 +227,25 @@ classdef InheritedResultRepositoryTest < matlab.unittest.TestCase
                 testCase.Location, 'incomplete', config, 'exp'), 'OpenMebius2:Inheritance:IncompleteOptimization');
         end
 
+        function legacyInstSnapshotAcceptsOnlyRefitChanges(testCase)
+            original = openmebius.domain.batch.BatchConfig.defaultConfig();
+            original.algorithm = 'inst-fisher';
+            original.isINSTMFA = true;
+            original.INSTMFA = struct('poolMetabolite',"x",'poolSize',1, ...
+                'timePointsExpName',["a";"b"],'timePoints',[0;3],'integrationTolerance',1e-9);
+            original.fmincon.constraintTolerance = 3e-7;
+            snapshot.Config = original;
+            config = openmebius.domain.batch.BatchConfig.normalize(original);
+            config.inheritedFrom = 'bat_source';
+            config.isCalcCI = true;
+            config.CIConf.algorithm = 'Grid search';
+            config.CIConf.grid.instOptions = struct('maxIntegrationSteps',65536);
+            testCase.Repository.validateInputs(snapshot,config,struct());
+            config.INSTMFA.constraintTolerance = 1e-8;
+            testCase.verifyError(@() testCase.Repository.validateInputs(snapshot,config,struct()), ...
+                'OpenMebius2:Inheritance:ChangedConfiguration');
+        end
+
         function unchangedExcelContentsMayHaveDifferentHashesAndCIIsAllowed(testCase)
             snapshot.Config = openmebius.domain.batch.BatchConfig.defaultConfig();
             snapshot.ModelHash = "model-hash";

@@ -3,16 +3,25 @@ classdef ConfidenceIntervalSolverStub < handle
     properties (SetAccess = private)
         CallCount (1, 1) double = 0
         TrialIterationFunction = []
+        LastSettings = []
     end
 
     methods
 
         function result = solve( ...
-                obj, experimentalMDV, fluxCount, ~, ...
+                obj, experimentalMDV, fluxCount, settings, ...
                 iterationFunction, ~, varargin)
 
             obj.CallCount = obj.CallCount + 1;
-            iterationFunction(experimentalMDV);
+            obj.LastSettings = settings;
+            sample = iterationFunction(experimentalMDV);
+            fluxes = zeros(fluxCount, 1);
+
+            if isa(sample, 'openmebius.mfa.MFAIterationResult') && ...
+                    numel(sample.Flux) == fluxCount
+                % A failed sample keeps its NaN flux, as in the solver.
+                fluxes = sample.Flux(:);
+            end
 
             for index = 1:numel(varargin) - 1
                 name = varargin{index};
@@ -39,7 +48,7 @@ classdef ConfidenceIntervalSolverStub < handle
                 size(experimentalMDV, 1), ...
                 size(experimentalMDV, 2), ...
                 1), ...
-                Fluxes = zeros(fluxCount, 1), ...
+                Fluxes = fluxes, ...
                 IterationCount = 1, ...
                 ElapsedTime = 2);
 

@@ -14,6 +14,156 @@ classdef RunConfigActionTest < matlab.unittest.TestCase
 
     methods (Test)
 
+        function savesInstGridSearchInBothApps(testCase)
+            for constructor = {@RunConfig, @RunConfig_exported}
+                batch = helpers.RunConfigBatchStub();
+                session = RunConfigActionTest.createSession(batch);
+                app = RunConfigActionTest.createApp(session,constructor{1});
+                cleanup = onCleanup(@() RunConfigActionTest.deleteIfValid(app));
+                app.INSTMFAPoolUITable.Data = table("x",2.5, ...
+                    VariableNames=["Metabolite","PoolSize"]);
+                app.INSTMFATimeCourseUITable.Data = table(["exp-a";"exp-b"],[0;3], ...
+                    VariableNames=["TimePointExpName","TimePoint"]);
+                app.INSTMFACheckBox.Value = true;
+                app.INSTMFACheckBox.ValueChangedFcn([],struct(Source=app.INSTMFACheckBox));
+                app.AlgorithmDropDown.Value = 'INST Adjoint';
+                app.AlgorithmDropDown.ValueChangedFcn([],[]);
+                field = @(name) findall(app.BatchconfigUIFigure,'Tag',"INST_"+name);
+                steps = field("maxIntegrationSteps");
+                testCase.assertNumElements(steps,1);
+                testCase.verifyEqual(steps.Value,16384);
+                steps.Value = 65536;
+                tolerance = field("integrationTolerance");
+                tolerance.Value = 1e-9;
+                constraint = field("constraintTolerance");
+                constraint.Value = 2e-7;
+                width = field("maxKrylovDirections");
+                width.Value = 9;
+                testCase.verifyEqual(string(width.Visible),"on");
+                collocation = field("collocationSteps");
+                testCase.verifyEqual(string(collocation.Visible),"off");
+                app.AlgorithmDropDown.Value = 'INST Collocation';
+                app.AlgorithmDropDown.ValueChangedFcn([],[]);
+                testCase.verifyEqual(string(collocation.Visible),"on");
+                collocation.Value = 7;
+                app.AlgorithmDropDown.Value = 'SQP';
+                app.AlgorithmDropDown.ValueChangedFcn([],[]);
+                testCase.verifyEqual(app.ConstraintToleranceEditField.Value,1e-8);
+                app.ConstraintToleranceEditField.Value = 3e-6;
+                app.AlgorithmDropDown.Value = 'INST Adjoint';
+                app.AlgorithmDropDown.ValueChangedFcn([],[]);
+                testCase.verifyEqual(constraint.Value,2e-7);
+                app.CalcCICheckBox.Value = true;
+                app.CalcCICheckBox.ValueChangedFcn([],[]);
+                app.AlgorithmCIDropDown.Value = 'Grid search';
+                app.AlgorithmCIDropDown.ValueChangedFcn([],[]);
+                testCase.verifyEqual(app.GridreactionTab.Parent,app.TabGroup2);
+                app.GridReactionUITable.Data.Select(2) = false;
+                app.GeneralCloseButton.ButtonPushedFcn([],[]);
+                testCase.assertFalse(isvalid(app));
+                testCase.verifyTrue(batch.Config.isINSTMFA && batch.Config.isCalcCI);
+                testCase.verifyEqual(batch.Config.algorithm,'inst-adjoint');
+                testCase.verifyEqual(batch.Config.CIConf.algorithm,'Grid search');
+                testCase.verifyEqual(batch.Config.CIConf.grid.reactions.select(:),[true;false]);
+                testCase.verifyEqual(batch.Config.INSTMFA.timePoints(:),[0;3]);
+                testCase.verifyEqual(batch.Config.INSTMFA.integrationTolerance,1e-9);
+                testCase.verifyEqual(batch.Config.INSTMFA.maxIntegrationSteps,65536);
+                testCase.verifyEqual(batch.Config.INSTMFA.constraintTolerance,2e-7);
+                testCase.verifyEqual(batch.Config.INSTMFA.maxKrylovDirections,9);
+                testCase.verifyEqual(batch.Config.INSTMFA.collocationSteps,7);
+                testCase.verifyEqual(batch.Config.fmincon.constraintTolerance,3e-6);
+                openmebius.domain.batch.BatchConfig.validate(batch.Config);
+            end
+        end
+
+        function inheritedInstGridOptionsDoNotChangeOriginalFit(testCase)
+            batch = helpers.RunConfigBatchStub();
+            batch.Config.algorithm = 'inst-fisher';
+            batch.Config.isINSTMFA = true;
+            batch.Config.INSTMFA.poolMetabolite = "x";
+            batch.Config.INSTMFA.poolSize = 2;
+            batch.Config.INSTMFA.timePoints = [0;3];
+            batch.Config.INSTMFA.timePointsExpName = ["a";"b"];
+            batch.Config.INSTMFA.integrationTolerance = 1e-9;
+            batch.Config.inheritedFrom = 'bat_source';
+            batch.Config.isCalcCI = false;
+            batch.Config.CIConf.algorithm = 'Monte Carlo';
+            original = batch.Config.INSTMFA;
+            for constructor = {@RunConfig, @RunConfig_exported}
+                session = RunConfigActionTest.createSession(batch);
+                app = RunConfigActionTest.createApp(session,constructor{1});
+                cleanup = onCleanup(@() RunConfigActionTest.deleteIfValid(app));
+                locked = findall(app.BatchconfigUIFigure,'Tag','INST_maxIntegrationSteps');
+                field = findall(app.BatchconfigUIFigure,'Tag','INSTRefit_maxIntegrationSteps');
+                testCase.verifyEqual(string(app.AlgorithmCIDropDown.Value),"Grid search");
+                testCase.verifyEmpty(app.MonteCarloTab.Parent);
+                app.CalcCICheckBox.Value = true;
+                app.CalcCICheckBox.ValueChangedFcn([],[]);
+                testCase.verifyEqual(app.GridreactionTab.Parent,app.TabGroup2);
+                testCase.verifyEqual(string(locked.Enable),"off");
+                testCase.verifyEqual(string(field.Enable),"on");
+                testCase.verifyEqual(locked.Value,16384);
+                if isfield(batch.Config.CIConf.grid,'instOptions')
+                    testCase.verifyEqual(field.Value,65536);
+                end
+                field.Value = 65536;
+                app.GeneralCloseButton.ButtonPushedFcn([],[]);
+                testCase.assertFalse(isvalid(app));
+                testCase.verifyEqual(batch.Config.INSTMFA,original);
+                testCase.verifyEqual(batch.Config.CIConf.grid.instOptions, ...
+                    struct('maxIntegrationSteps',65536));
+                ci = openmebius.application.analysis.MFAConfidenceIntervalRunSettingsMapper ...
+                    .fromBatchConfig(batch.Config);
+                testCase.verifyEqual(ci.IterationSettings.SolverOptions.InstMaxIntegrationSteps,65536);
+                testCase.verifyEqual(ci.IterationSettings.SolverOptions.InstTolerance,1e-9);
+            end
+        end
+
+        function braceSettingsAreEditableAndPersistInBothApps(testCase)
+            for constructor = {@RunConfig, @RunConfig_exported}
+                batch = helpers.RunConfigBatchStub();
+                session = RunConfigActionTest.createSession(batch);
+                app = RunConfigActionTest.createApp(session, constructor{1});
+                cleanup = onCleanup(@() RunConfigActionTest.deleteIfValid(app));
+                dropdown = app.AlgorithmDropDown;
+                for label = ["INST Fisher","INST Adjoint","INST Collocation"]
+                    testCase.assertTrue(ismember(label,string(dropdown.Items)));
+                    dropdown.Value = char(label);
+                    dropdown.ValueChangedFcn([],[]);
+                    testCase.verifyEqual(string(app.GridLayout25_2.Visible),"off");
+                    testCase.verifyEqual(string(app.IterationSpinner.Enable),"on");
+                end
+                testCase.verifyTrue(ismember("BRACE", string(dropdown.Items)));
+                dropdown.Value = 'BRACE';
+                dropdown.ValueChangedFcn([], []);
+                field = findall(app.BatchconfigUIFigure, 'Tag', 'Brace_maxNodes');
+                testCase.assertNumElements(field, 1);
+                testCase.verifyEqual(string(field.Parent.Visible), "on");
+                testCase.verifyEqual(string(app.GridLayout25_2.Visible), "off");
+                testCase.verifyEqual(string(app.GridLayout10_17.Visible), "off");
+                testCase.verifyEqual(string(app.IterationSpinner.Enable), "off");
+                field.Value = 71;
+                verification = findall(app.BatchconfigUIFigure,'Tag','Brace_verificationNodes');
+                testCase.assertNumElements(verification,1);
+                verification.Value = 23;
+                dropdown.Value = 'SQP';
+                dropdown.ValueChangedFcn([], []);
+                testCase.verifyEqual(string(field.Parent.Visible), "off");
+                testCase.verifyEqual(string(app.GridLayout25_2.Visible), "on");
+                testCase.verifyEqual(string(app.GridLayout10_17.Visible), "on");
+                testCase.verifyEqual(string(app.IterationSpinner.Enable), "on");
+                dropdown.Value = 'BRACE';
+                dropdown.ValueChangedFcn([], []);
+                callback = app.OptimizationCloseButton.ButtonPushedFcn;
+                callback([], []);
+                testCase.verifyFalse(isvalid(app));
+                testCase.verifyEqual(batch.Config.algorithm, 'brace');
+                testCase.verifyEqual(batch.Config.brace.maxNodes, 71);
+                testCase.verifyEqual(batch.Config.brace.verificationNodes,23);
+                clear cleanup
+            end
+        end
+
         function timeoutLoadsBelowWorkersAndSavesInBothApps(testCase)
 
             constructors = {@RunConfig_exported, @RunConfig};

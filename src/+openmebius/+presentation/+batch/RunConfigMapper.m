@@ -13,6 +13,12 @@ classdef RunConfigMapper
             viewModel.InheritedOptimization = strlength(string(config.inheritedFrom)) > 0;
             viewModel.Algorithm = openmebius.presentation.batch ...
                 .RunConfigMapper.algorithmToView(config.algorithm);
+            viewModel.Brace = config.brace;
+            viewModel.InstOptions = openmebius.domain.batch.BatchConfig.instSolverOptions(config);
+            if viewModel.InheritedOptimization && startsWith(viewModel.Algorithm,"INST ")
+                viewModel.InstRefitOptions = ...
+                    openmebius.domain.batch.BatchConfig.instSolverOptions(config,true);
+            end
             viewModel.LargeScale = logical(config.largeScale);
             viewModel.FluxLowerBound = double(config.fluxLB);
             viewModel.FluxUpperBound = double(config.fluxUB);
@@ -49,6 +55,10 @@ classdef RunConfigMapper
             viewModel.CIAlgorithm = openmebius.presentation.batch ...
                 .RunConfigMapper.ciAlgorithmToView( ...
                 config.CIConf.algorithm);
+            if ~isempty(fieldnames(viewModel.InstRefitOptions))
+                % A source fit without CI can still have the Monte Carlo default.
+                viewModel.CIAlgorithm = "Grid search";
+            end
             viewModel.DeleteResultFile = logical(config.deleteResultFile);
 
             monteCarlo = config.CIConf.MC;
@@ -112,6 +122,7 @@ classdef RunConfigMapper
             config.initialFlux.maxTime = viewModel.InitialFluxMaxTime;
             config.algorithm = openmebius.presentation.batch ...
                 .RunConfigMapper.algorithmToConfig(viewModel.Algorithm);
+            config.brace = viewModel.Brace;
             config.largeScale = viewModel.LargeScale;
             config.fluxLB = viewModel.FluxLowerBound;
             config.fluxUB = viewModel.FluxUpperBound;
@@ -203,12 +214,32 @@ classdef RunConfigMapper
             config.isINSTMFA = viewModel.IsINSTMFA;
 
             if config.isINSTMFA
-                config.INSTMFA = openmebius.presentation.batch ...
+                tables = openmebius.presentation.batch ...
                     .RunConfigMapper.instMFAFromTables( ...
                     viewModel.INSTMFAPoolTable, ...
                     viewModel.INSTMFATimePointTable);
+                for field = string(fieldnames(tables))'
+                    config.INSTMFA.(field) = tables.(field);
+                end
             end
 
+            if openmebius.domain.batch.InheritedBatchConfig.isInherited(currentConfig)
+                if startsWith(string(currentConfig.algorithm),"inst-") && ...
+                        ~isempty(fieldnames(viewModel.InstRefitOptions))
+                    original = openmebius.domain.batch.BatchConfig.instSolverOptions(currentConfig);
+                    overrides = struct;
+                    for key = string(fieldnames(viewModel.InstRefitOptions))'
+                        if ~isequal(viewModel.InstRefitOptions.(key),original.(key))
+                            overrides.(key) = viewModel.InstRefitOptions.(key);
+                        end
+                    end
+                    config.CIConf.grid.instOptions = overrides;
+                end
+            elseif startsWith(string(config.algorithm),"inst-")
+                for key = string(fieldnames(viewModel.InstOptions))'
+                    config.INSTMFA.(key) = viewModel.InstOptions.(key);
+                end
+            end
             config = openmebius.domain.batch.InheritedBatchConfig ...
                 .preserveOptimization(currentConfig, config);
             openmebius.domain.batch.BatchConfig.validate(config);
@@ -227,6 +258,15 @@ classdef RunConfigMapper
                 case {"sqp", "sqp-legacy"}
                     viewValue = 'SQP';
 
+                case "brace"
+                    viewValue = 'BRACE';
+                case "inst-fisher"
+                    viewValue = 'INST Fisher';
+                case "inst-adjoint"
+                    viewValue = 'INST Adjoint';
+                case "inst-collocation"
+                    viewValue = 'INST Collocation';
+
                 otherwise
                     openmebius.presentation.batch.RunConfigMapper.unsupportedValue('algorithm', configValue);
             end
@@ -244,6 +284,15 @@ classdef RunConfigMapper
 
                 case "sqp"
                     configValue = 'sqp';
+
+                case "brace"
+                    configValue = 'brace';
+                case "inst fisher"
+                    configValue = 'inst-fisher';
+                case "inst adjoint"
+                    configValue = 'inst-adjoint';
+                case "inst collocation"
+                    configValue = 'inst-collocation';
 
                 otherwise
                     openmebius.presentation.batch.RunConfigMapper.unsupportedValue('algorithm', viewValue);

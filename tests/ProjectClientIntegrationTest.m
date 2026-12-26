@@ -1,5 +1,5 @@
 classdef ProjectClientIntegrationTest < matlab.unittest.TestCase
-    % Real ecoli calculations, without App Designer or numerical stubs.
+    % Real project calculations, without App Designer or numerical stubs.
     methods (TestMethodSetup)
         function addPaths(~)
             root = fileparts(fileparts(mfilename('fullpath')));
@@ -8,6 +8,88 @@ classdef ProjectClientIntegrationTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function allInstSolversPersistGridSearchProfiles(testCase)
+            root = string(fileparts(fileparts(mfilename("fullpath"))));
+            tutorial = fullfile(root,"tutorial","TCA (INST-MFA)");
+            batch = jsondecode(fileread(fullfile(tutorial,"experiments","batch.json")));
+            names = string(batch.batches(1).exp);
+            folder = string(tempname);
+            project = openmebius.api.ProjectClient.create(folder, ...
+                TemplateDirectory=fullfile(tutorial,"model"),Name="Time course profiles");
+            testCase.addTeardown(@() rmdir(folder,'s'));
+            project.importExperiments(fullfile(tutorial,"experiments",names+".xlsx"));
+            project.calculateMDV();
+            cfg = batch.batches(1).config;
+            cfg.iteration = 1;
+            cfg.optimizationExecutionMode = 'serial';
+            cfg.isCalcCI = true;
+            cfg.CIConf.algorithm = 'Grid search';
+            grid = cfg.CIConf.grid;
+            grid.executionMode = 'serial';
+            grid.intervalMode = 'fixed-delta';
+            grid.delta = 0.05;
+            grid.points = 3;
+            grid.iteration = 1;
+            grid.reactions.select = string(grid.reactions.id) == "r8";
+            cfg.CIConf.grid = grid;
+            algorithms = ["inst-fisher","inst-adjoint","inst-collocation"];
+            ids = strings(size(algorithms));
+            for k = 1:numel(algorithms)
+                cfg.algorithm = char(algorithms(k));
+                ids(k) = project.addBatch(algorithms(k),Experiments=names,Config=cfg);
+            end
+            outcome = project.run(Seed=42);
+            testCase.assertTrue(outcome.Succeeded,outcome.ErrorMessage);
+            saved = openmebius.api.ProjectClient.open(folder);
+            for k = 1:numel(ids)
+                data = saved.getResult(ids(k),FullHistory=true);
+                testCase.assertEqual(data.CI.algorithm,"Grid search");
+                profile = data.CI.gridSearch;
+                testCase.verifyEqual(profile.reactionIDs,"r8");
+                testCase.verifyEqual(profile.bestObjective,min(data.RSS),AbsTol=1e-8);
+                testCase.verifyEqual(profile.objectiveThreshold, ...
+                    min(data.RSS)+chi2inv(0.95,1),AbsTol=1e-8);
+                testCase.verifyEqual(min(profile.minimumRSS),min(data.RSS),AbsTol=1e-4);
+                fit = data.fluxResult0001.fluxFwd(8);
+                testCase.verifyLessThan(data.fluxLB(8),fit,algorithms(k));
+                testCase.verifyGreaterThan(data.fluxUB(8),fit,algorithms(k));
+                testCase.verifyTrue(isnan(data.fluxLB(2)) && isnan(data.fluxUB(2)));
+            end
+        end
+
+        function instationaryTimeCourseSurvivesReopening(testCase)
+            root = string(fileparts(fileparts(mfilename("fullpath"))));
+            tutorial = fullfile(root,"tutorial","TCA (INST-MFA)");
+            batch = jsondecode(fileread(fullfile(tutorial,"experiments","batch.json")));
+            names = string(batch.batches(1).exp);
+            folder = string(tempname);
+            project = openmebius.api.ProjectClient.create(folder, ...
+                TemplateDirectory=fullfile(tutorial,"model"),Name="Time course");
+            testCase.addTeardown(@() rmdir(folder,'s'));
+            project.importExperiments(fullfile(tutorial,"experiments",names+".xlsx"));
+            project.calculateMDV();
+            cfg = batch.batches(1).config;
+            cfg.algorithm = 'inst-fisher';
+            cfg.iteration = 2;
+            cfg.optimizationExecutionMode = 'serial';
+            cfg.INSTMFA.maxIterations = 45;
+            cfg.INSTMFA.maxFunctionEvaluations = 200;
+            id = project.addBatch("TCA",Experiments=names,Config=cfg);
+            reopened = openmebius.api.ProjectClient.open(folder);
+            outcome = reopened.run(Seed=42);
+            testCase.assertTrue(outcome.Succeeded,outcome.ErrorMessage);
+            saved = openmebius.api.ProjectClient.open(folder);
+            history = saved.getResult(id,FullHistory=true);
+            best = saved.getResult(id);
+            testCase.verifyNumElements(history.RSS,2);
+            testCase.verifyEqual(best.RSS,min(history.RSS));
+            testCase.verifyLessThan(best.RSS,min(history.initialFlux.RSS));
+            fit = saved.getFitTable(id);
+            testCase.verifyEqual(width(fit),2+3*numel(names));
+            testCase.verifyEqual(sum(fit{:,5:3:end},'all','omitnan'),best.RSS,RelTol=1e-9);
+            testCase.verifyNotEmpty(saved.getFluxTable(id));
+        end
+
         function tutorialMatchesSharedApplicationWorkflow(testCase)
             root = string(fileparts(fileparts(mfilename('fullpath'))));
             temporaryRoot = string(tempname);

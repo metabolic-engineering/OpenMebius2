@@ -66,7 +66,8 @@ classdef CreateProjectUseCase < handle
                 if ~ok
                     error( ...
                         "OpenMebius2:ProjectCreate:TemplateCopyFailed", ...
-                        "Failed to copy template model: %s", string(msg));
+                        "Failed to copy template model: %s", ...
+                        strtrim(string(msg)));
                 end
 
             catch ME

@@ -226,6 +226,90 @@ optimization starts. Missing values default to `parallel`, preserving existing
 projects. The public MATLAB API supplies `serial` in its default configuration.
 This setting is distinct from `isParallel`, which describes experiment grouping.
 
+For a time course set `isINSTMFA=true` and
+`suggestNextFlux=false`. Choose `algorithm="inst-fisher"`, `"inst-adjoint"`
+or `"inst-collocation"`. To estimate confidence intervals with any of these
+solvers, set `isCalcCI=true` and `CIConf.algorithm="Grid search"`.
+Monte Carlo intervals are unavailable for these solvers.
+The `INSTMFA` object stores `poolMetabolite` and
+`poolSize` in matching order, and `timePointsExpName` and `timePoints` in
+experiment order. Pool sizes must be positive. Supply at least two strictly
+increasing times. Directional flux constraints are always active. These
+algorithms skip the finite-difference step search and write the usual flux,
+MDV, RSS and exit flag datasets.
+
+Set the following options in `INSTMFA` for the three INST solvers. Older
+batches inherit missing optimization budgets, stopping tolerances and RSS
+checks from the corresponding `fmincon` fields. Explicit INST values take
+precedence.
+
+| Fields | Defaults | Purpose |
+|---|---|---|
+| `maxFunctionEvaluations`, `maxIterations` | 1000000, 2000 | Budgets per start |
+| `functionTolerance`, `stepTolerance`, `optimalityTolerance` | 1e-6, 1e-10, 1e-8 | RSS decrease, step size and gradient stopping tests |
+| `constraintTolerance` | 1e-8 | Feasibility of linear flux constraints |
+| `rejectWorseThanInitial`, `objectiveIncreaseTolerance` | true, 1e-6 | Check the final RSS against the initial point |
+| `integrationTolerance` | 1e-6 | Absolute change in states between successive time meshes |
+| `maxIntegrationSteps`, `maxRefinementLevels` | 16384, 24 | Step limit across the time course and level limit including the initial mesh |
+| `referenceRelativeTolerance`, `referenceAbsoluteTolerance` | 1e-9, 1e-12 | Independent final check with `ode15s` |
+| `maxStepAttempts` | 12 | Trust-region step attempts per iteration |
+| `maxKrylovDirections` | 20 | Maximum number of directions for Adjoint |
+| `collocationSteps` | 4 | Subintervals per measurement interval for Collocation |
+
+Counts must be positive integers. Mesh comparison needs at least two
+levels. Integration and reference tolerances must be positive.
+
+With `algorithm = "brace"`, a single serial search uses the optional `brace`
+settings `maxNodes` (255), `maxSeconds` (60), `absoluteGap` (1e-6),
+`relativeGap` (1e-4), `localStarts` (8) and `verificationNodes` (0).
+`localStarts` is a nonnegative integer. It sets how many ranked local
+starts are refined while the gap is open; 0 skips them. These starts may
+use up to half of `maxSeconds`. Time checks occur between solver
+operations. The limit applies separately to fitting, optional
+verification, and each confidence-interval refit. It excludes model
+preparation, FVA and saving the result.
+
+The optional HDF5 dataset `/fluxResult/0001/braceTrace` has nine columns
+in MATLAB order. They store elapsed seconds, nodes visited, forward
+evaluations, best feasible RSS, lower bound, absolute gap, current gap
+tolerance, open regions and stop code. Code 0 marks intermediate rows.
+The last row uses 1 for gap met, 2 for node limit, 3 for time limit,
+4 for evaluation limit, 5 for numerical resolution and 6 for cancellation.
+Code 5 also covers a nominal gap within tolerance when the independent
+point enclosure fails to confirm the gap. The evaluation count includes
+the forward passes used for analytic Jacobians and directional curvature.
+Interval checks and auxiliary linear and quadratic programs count toward
+elapsed time only.
+
+When `verificationNodes` is positive, the optional row
+`/fluxResult/0001/braceCertificate` contains eight values in order.
+
+| Column | Meaning |
+| --- | --- |
+| 1–2 | Independently enclosed RSS lower and upper bounds |
+| 3–4 | Outward gap and conservative gap tolerance |
+| 5–6 | Verification nodes and elapsed seconds |
+| 7 | Feasible witness verified (1 or 0) |
+| 8 | Optimality gap verified (1 or 0) |
+
+An infinite upper endpoint records an unverified candidate. The fast
+search trace retains its own numerical estimates. The final trace time
+includes verification. Code 5 also applies if verification was requested
+and an otherwise successful numerical fit fails the independent check.
+
+Batch files and results written before the solver was named BRACE use
+`beta`, `betaTrace` and `betaCertificate`. OpenMebius2 still reads these
+names. Saving a batch writes the current ones.
+
+BRACE accepts both `CIConf.algorithm` values and stores the usual
+confidence-interval datasets. Each grid point or Monte Carlo sample is
+refitted by one bounded search without verification. The saved settings
+are unchanged, but BRACE runs with `CIConf.grid.iteration=1`,
+`CIConf.grid.parallelIterations=false` and
+`CIConf.MC.optimizationProcedure='single'`. An endpoint whose neighboring
+grid refit found no feasible fit is NaN in `/CI/fluxLB` or `/CI/fluxUB`.
+Monte Carlo samples without a fit are excluded from the bounds.
+
 `initialFlux.maxTime` is the initial-flux search timeout in seconds. It must
 be a positive finite number and defaults to `600`, including when loading
 older configurations without this field. The General tab exposes it as
@@ -250,9 +334,12 @@ Include the `.inheritance` directory when moving or backing up a project.
 
 Inherited batches allow confidence-interval settings (including grid reaction
 selection) and tracer-suggestion options to change. Initial optimization,
-fragment, efflux, and INST-MFA settings remain fixed. Execution restores the
-saved fluxes, initial candidates, FVA bounds, iteration results, and fit
-statistics, then runs the selected optional calculations without optimization.
+fragment, efflux, and INST-MFA settings remain fixed. For an inherited INST
+batch, `CIConf.grid.instOptions` can override any solver option in the table
+above for Grid search refits. Unspecified fields retain the original values.
+Execution restores the saved fluxes, initial candidates, FVA bounds, iteration
+results, and fit statistics, then runs the selected optional calculations
+without repeating the original optimization.
 Saved reaction definitions, atom transitions, independent-variable flags,
 measurements, fragment selections, and experiment names are compared before
 reuse. Workbook byte hashes remain provenance metadata: Excel can rewrite an

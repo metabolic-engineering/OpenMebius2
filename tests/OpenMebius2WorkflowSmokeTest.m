@@ -40,6 +40,11 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
         function createsLoadsAndEditsProject(testCase)
 
             app = testCase.App;
+            welcome = string(app.LogTextArea.Value);
+            testCase.assertNumElements(welcome, 1);
+            testCase.verifyMatches(welcome, ...
+                "^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\]\t\[INFO\]\t" + ...
+                "Welcome to OpenMebius2\. Open or create a project\.$");
             templateDirectory = fullfile( ...
                 OpenMebius2WorkflowSmokeTest.repositoryRoot(), ...
                 "tutorial", "ecoli", "model");
@@ -52,6 +57,8 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
 
             testCase.press(app.TemplateModelLoadButton);
             testCase.press(app.ProjectCreateButton);
+            testCase.verifyEqual(nnz(endsWith( ...
+                string(app.LogTextArea.Value), "Project created.")), 1);
 
             createdProject = fullfile( ...
                 testCase.TemporaryRoot, "SmokeProject");
@@ -60,15 +67,16 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
                 createdProject, "setting.om2")));
             testCase.verifyNotEmpty(app.ModelTable.Data);
 
-            OpenMebius2WorkflowSmokeTest.selectProject( ...
-                app, createdProject);
-            testCase.press(app.ProjectLoadButton);
             testCase.verifyEqual( ...
                 string(app.ProjectNameEditField.Value), ...
                 "Smoke project");
+            lines = string(app.LogTextArea.Value);
+            testCase.verifyFalse(any(contains(lines, ...
+                ["EMU network", "Batch table loaded", "No results", "Project folder:"])));
 
             testCase.verifyEmpty(app.ModelTable.ContextMenu);
             testCase.press(app.ModelEditButton);
+            testCase.verifyEqual(string(app.LogTextArea.Value), lines);
             testCase.verifyTrue(any(app.ModelTable.ColumnEditable));
             testCase.assertNotEmpty(app.ModelTable.ContextMenu);
             menuItems = app.ModelTable.ContextMenu.Children;
@@ -88,6 +96,8 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
                 "SmokeReaction");
             testCase.press(app.ModelSaveButton);
             testCase.verifyTrue(any(app.ModelTable.ColumnEditable));
+            testCase.verifyEqual(nnz(contains( ...
+                string(app.LogTextArea.Value), "Reaction format mismatch")), 1);
             testCase.assertNotEmpty(app.ModelTable.ContextMenu);
             rowStyles = app.ModelTable.StyleConfigurations;
             rowStyles = rowStyles(string(rowStyles.Target) == "row", :);
@@ -151,6 +161,9 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
 
             testCase.verifyTrue(app.Test_RunInvoked);
             testCase.verifyTrue(app.Test_CancelInvoked);
+            logLines = string(app.LogTextArea.Value);
+            testCase.verifyTrue(any(endsWith(logLines, ...
+                "[INFO]" + char(9) + "Batch run canceled.")));
             testCase.verifyEqual(string(app.RunRunButton.Text), "Run");
             testCase.verifyEqual( ...
                 app.RunTable.ColumnEditable, editableColumns);
@@ -187,6 +200,54 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
             testCase.verifyTrue(app.Test_ReportViewed);
             testCase.verifyTrue(isfile(app.Test_ReportOutput));
             testCase.verifyEmpty(app.Test_Alerts);
+
+        end
+
+        function retainsBatchIconsDuringProgress(testCase)
+
+            app = testCase.App;
+            project = OpenMebius2WorkflowSmokeTest.copyTutorial( ...
+                testCase.TemporaryRoot, "ecoli_monte-carlo");
+            OpenMebius2WorkflowSmokeTest.selectProject(app, project);
+            testCase.press(app.ProjectLoadButton);
+            testCase.choose(app.TabGroup, "Run");
+            ids = app.RunTable.UserData.RawData.ID;
+            testCase.assertGreaterThanOrEqual(numel(ids), 3);
+            app.Test_OnRun = @simulateProgress;
+            testCase.press(app.RunRunButton);
+            testCase.verifyTrue(app.Test_RunInvoked);
+            lines = string(app.LogTextArea.Value);
+            prefix = "[INFO]" + char(9) + ...
+                openmebius.presentation.IdentifierFormatter.short(ids(1)) + "  ";
+            testCase.verifyEqual(extractAfter(lines(contains(lines, prefix)), prefix), ...
+                ["Started."; "Fit 1/2"; "Finished."]);
+            testCase.verifyTrue(any(contains(lines, ...
+                "[INFO]" + char(9) + "Batch run finished")));
+
+            function simulateProgress(reporters)
+                reporters.Progress(struct(id = ids(1), status = "running", rate = 0));
+                verifyIcons();
+                reporters.Notification(openmebius.core.notification.Message( ...
+                    "Fit 1/2", "info", Code = "analysis.phase", ...
+                    Context = struct(BatchID = ids(1))));
+                reporters.Progress(struct(id = ids(1), status = "running", ...
+                    rate = 0.25, message = "Optimization: 1/2"));
+                verifyIcons();
+                reporters.Progress(struct(id = ids(1), status = "finished", rate = 0.5));
+                reporters.Progress(struct(id = ids(2), status = "running", rate = 0.5));
+                verifyIcons();
+                reporters.Progress(struct(id = "missing", status = "running", rate = 0.5));
+                verifyIcons();
+                reporters.Progress(struct(id = ids(2), status = "finished", rate = 1));
+                verifyIcons();
+            end
+
+            function verifyIcons()
+                styles = app.RunTable.StyleConfigurations;
+                cells = vertcat(styles.TargetIndex{:});
+                testCase.verifyEqual(sortrows(cells), ...
+                    [(1:numel(ids))', ones(numel(ids), 1)]);
+            end
 
         end
 
@@ -381,6 +442,41 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
                 app.RunTable.UserData.RawData.ID == completedId));
             testCase.verifyFalse(any(isfile(artifacts)));
             testCase.verifyEmpty(app.Test_Alerts);
+
+        end
+
+        function dropsRemovedResultsBeforeSolverStarts(testCase)
+
+            app = testCase.App;
+            projectDirectory = ...
+                OpenMebius2WorkflowSmokeTest.copyTutorial( ...
+                testCase.TemporaryRoot, "ecoli");
+            OpenMebius2WorkflowSmokeTest.selectProject( ...
+                app, projectDirectory);
+            testCase.press(app.ProjectLoadButton);
+            listed = string(app.ResultSubTable.UserData.RawData.ID);
+            testCase.assertGreaterThanOrEqual(numel(listed), 2);
+            row = find(string(app.RunTable.UserData.RawData.ID) == ...
+                listed(end), 1);
+            app.RunTable.Selection = [row, 1];
+            app.Test_ConfirmAnswer = "Yes";
+            callback = app.RemovethisbatchMenu.MenuSelectedFcn;
+            callback(app.RemovethisbatchMenu, []);
+            listedInRun = strings(0, 1);
+            app.Test_OnRun = @captureResultList;
+
+            testCase.choose(app.TabGroup, "Run");
+            testCase.press(app.RunRunButton);
+
+            % A row that disappears during the run makes late clicks fail
+            % inside uitable.
+            testCase.verifyTrue(app.Test_RunInvoked);
+            testCase.verifyEqual(listedInRun, listed(1:end - 1));
+            testCase.verifyEmpty(app.Test_Alerts);
+
+            function captureResultList(~)
+                listedInRun = string(app.ResultSubTable.UserData.RawData.ID);
+            end
 
         end
 
@@ -791,6 +887,10 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
             OpenMebius2WorkflowSmokeTest.selectProject( ...
                 app, projectDirectory);
             testCase.press(app.ProjectLoadButton);
+            lines = string(app.LogTextArea.Value);
+            testCase.verifyEqual(nnz(endsWith(lines, "Project opened.")), 1);
+            testCase.verifyFalse(any(contains(lines, ...
+                ["EMU network", "Batch table loaded", "Results loaded", "Project folder:"])));
             testCase.choose(app.TabGroup, "Result");
             testCase.assertGreaterThanOrEqual( ...
                 height(app.ResultSubTable.Data), 3);
@@ -809,6 +909,9 @@ classdef OpenMebius2WorkflowSmokeTest < matlab.uitest.TestCase
             callback = diffMenu.MenuSelectedFcn;
             callback(diffMenu, []);
             consoleText = join(string(app.LogTextArea.Value), newline);
+            testCase.verifyEqual(count(consoleText, "Analysis condition diff"), 1);
+            testCase.verifySubstring(consoleText, ...
+                char(9) + "[INFO]" + char(9) + "  Differences:");
             testCase.verifyThat( ...
                 consoleText, ...
                 matlab.unittest.constraints.ContainsSubstring( ...

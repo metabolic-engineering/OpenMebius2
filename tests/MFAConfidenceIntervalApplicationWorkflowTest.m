@@ -129,10 +129,9 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
                 "MFA iteration service invoked."));
             testCase.verifyTrue(any( ...
                 observer.Messages == ...
-                "Calculating confidence interval..."));
-            testCase.verifyTrue(any(contains( ...
-                observer.Messages, ...
-                "Confidence interval calculated successfully.")));
+                "Monte Carlo CI started"));
+            testCase.verifyEqual(nnz(startsWith( ...
+                observer.Messages, "Monte Carlo CI finished")), 1);
             testCase.verifyEqual(session.Calls, "monte-carlo");
 
         end
@@ -213,6 +212,166 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
                 "MFA iteration service invoked."));
             testCase.verifyEqual(session.Calls, "grid-search");
 
+        end
+
+        function nonconvergedInstRefitsLeaveEndpointsUnresolved(testCase)
+            % The threshold is 1 + chi2inv(0.95,1); a failed RSS above it is unresolved.
+            context = testCase.instContext();
+            failed = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
+                Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=10,ExitFlag=0);
+            service = helpers.MFAIterationServiceStub(failed);
+            [result,observer] = testCase.runInstGridSearch(context,service);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            testCase.verifyEqual(service.LastInput.InstationaryInput,context.InstationaryInput);
+            testCase.verifyEqual(service.LastInput.ExperimentalMDV,context.experimentalMDV());
+            testCase.verifyTrue(all(isnan(result.Output.profile.MinimumSumOfSquares),"all"));
+            testCase.verifyTrue(isnan(result.LowerBounds) && isnan(result.UpperBounds));
+            warnings = observer.Messages(observer.Levels=="warning");
+            testCase.verifyTrue(any(contains(warnings,"NaN: r2 (lower and upper)")));
+        end
+
+        function nonconvergedInstRefitBelowThresholdIsRetained(testCase)
+            % A feasible RSS bounds the profile minimum from above.
+            context = testCase.instContext();
+            failed = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
+                Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=1,ExitFlag=0);
+            service = helpers.MFAIterationServiceStub(failed);
+            [result,observer] = testCase.runInstGridSearch(context,service);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            costs = result.Output.profile.MinimumSumOfSquares;
+            testCase.verifyTrue(any(~isnan(costs),"all") && all(costs(~isnan(costs))==1));
+            testCase.verifyEqual([result.LowerBounds result.UpperBounds],[0 10]);
+            testCase.verifyFalse(any(observer.Levels=="warning" & contains(observer.Messages,"NaN")));
+        end
+
+        function nonconvergedInstRefitRestartsFromItsLastPoint(testCase)
+            context = testCase.instContext();
+            failed = openmebius.mfa.MFAIterationResult(IndependentValues=0.7, ...
+                Flux=[5;0.7],MDV=context.experimentalMDV(),ObjectiveValue=10,ExitFlag=0, ...
+                Output=struct("status","rejected steps"));
+            converged = openmebius.mfa.MFAIterationResult(IndependentValues=0.75, ...
+                Flux=[5;0.75],MDV=context.experimentalMDV(),ObjectiveValue=2,ExitFlag=1);
+            service = helpers.MFAIterationServiceStub({failed,converged});
+            [result,observer] = testCase.runInstGridSearch(context,service);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            testCase.verifyEqual(mod(service.CallCount,2),0);
+            testCase.verifyEqual(service.LastInitialIndependentValues,0.7);
+            costs = result.Output.profile.MinimumSumOfSquares;
+            testCase.verifyEqual(unique(costs(~isnan(costs))),2);
+            testCase.verifyEqual([result.LowerBounds result.UpperBounds],[0 10]);
+            testCase.verifyFalse(any(observer.Levels=="warning" & contains(observer.Messages,"NaN")));
+        end
+
+        function retainedInitialInstFitIsNotRestarted(testCase)
+            context = testCase.instContext();
+            failed = openmebius.mfa.MFAIterationResult(IndependentValues=0.6, ...
+                Flux=[5;0.6],MDV=context.experimentalMDV(),ObjectiveValue=10,ExitFlag=0, ...
+                Output=struct("status","initial fit retained"));
+            service = helpers.MFAIterationServiceStub(failed);
+            result = testCase.runInstGridSearch(context,service);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            % A restart would start from 0.6; every call starts from the fit at 0.8.
+            testCase.verifyEqual(service.LastInitialIndependentValues,0.8);
+            testCase.verifyTrue(isnan(result.LowerBounds) && isnan(result.UpperBounds));
+        end
+
+        function braceGridSearchRefitsEachPointOnceWithoutVerification(testCase)
+            context = testCase.analysisContext();
+            fit = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
+                Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=1,ExitFlag=1);
+            service = helpers.MFAIterationServiceStub(fit);
+            cancel = @() false;
+            [result,observer] = testCase.runBraceCI(context,service,'Grid search',cancel);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            testCase.verifyEqual(result.Method,"Grid search");
+            testCase.verifyFalse(isfield(result.Output,"braceBrackets"));
+            % Fixed delta 1 from 0.8 within [0, 10]: 0, 0.8, 1.8, then the
+            % accepted profile extends in steps of 1 to the FVA bound.
+            profile = result.Output.profile;
+            testCase.verifyEqual(profile.FixedFluxValues,[0 0.8 1.8:1:9.8 10],AbsTol=1e-12);
+            % Four configured iterations still give one refit per point.
+            testCase.verifyEqual(size(profile.MinimumSumOfSquares,3),1);
+            testCase.verifyEqual(service.CallCount,numel(profile.FixedFluxValues));
+            testCase.verifyEqual([result.LowerBounds result.UpperBounds],[0 10]);
+            solver = service.LastInput.Settings.SolverOptions;
+            testCase.verifyEqual(solver.Algorithm,"brace");
+            testCase.verifyEqual(solver.BraceVerificationNodes,0);
+            testCase.verifyEmpty(solver.BraceFluxLimits);
+            testCase.verifyEqual(service.LastCancellationRequested,cancel);
+            testCase.verifyTrue(any(observer.Messages == ...
+                "BRACE refits each grid point with one bounded search."));
+            testCase.verifyFalse(any(observer.Levels == "warning"));
+        end
+
+        function braceRefitWithoutRegularFitLeavesEndpointsUnresolved(testCase)
+            context = testCase.analysisContext();
+            failure = MException("OpenMebius2:BRACE:NoRegularFit", ...
+                "No feasible regular EMU solution was found.");
+            service = helpers.MFAIterationServiceStub(failure);
+            [result,observer] = testCase.runBraceCI(context,service,'Grid search',@() false);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            testCase.verifyTrue(result.IsCalculated);
+            testCase.verifyTrue(all(isnan(result.Output.profile.MinimumSumOfSquares),"all"));
+            testCase.verifyTrue(isnan(result.LowerBounds) && isnan(result.UpperBounds));
+            warnings = observer.Messages(observer.Levels == "warning");
+            testCase.verifyTrue(any(contains(warnings, ...
+                "Unresolved BRACE profile endpoints are stored as NaN: r2 (lower and upper)")));
+        end
+
+        function unexpectedBraceErrorStillFailsTheInterval(testCase)
+            context = testCase.analysisContext();
+            failure = MException("OpenMebius2:BRACE:Unbounded", ...
+                "BRACE requires finite flux bounds. Check FVA bounds.");
+            service = helpers.MFAIterationServiceStub(failure);
+            result = testCase.runBraceCI(context,service,'Grid search',@() false);
+            testCase.verifyTrue(result.IsError);
+            testCase.verifyTrue(contains(result.ErrorMessage,"finite flux bounds"));
+        end
+
+        function braceProfileBelowReferenceIsReported(testCase)
+            context = testCase.analysisContext();
+            better = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
+                Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=0.5,ExitFlag=1);
+            service = helpers.MFAIterationServiceStub(better);
+            [result,observer] = testCase.runBraceCI(context,service,'Grid search',@() false);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            warnings = observer.Messages(observer.Levels == "warning");
+            testCase.verifyTrue(any(contains(warnings, ...
+                "A BRACE profile improved the reference RSS")));
+        end
+
+        function braceMonteCarloFitsEachSampleOnce(testCase)
+            context = testCase.analysisContext();
+            fit = openmebius.mfa.MFAIterationResult(IndependentValues=0.8, ...
+                Flux=[5;0.8],MDV=context.experimentalMDV(),ObjectiveValue=1,ExitFlag=1);
+            service = helpers.MFAIterationServiceStub(fit);
+            solver = helpers.ConfidenceIntervalSolverStub();
+            [result,observer] = testCase.runBraceCI(context,service,'Monte Carlo',@() false,solver);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            testCase.verifyEqual(result.Method,"Monte Carlo");
+            testCase.verifyTrue(result.IsCalculated);
+            % The configuration requested multiple runs per sample.
+            testCase.verifyEqual(solver.LastSettings.Procedure, ...
+                openmebius.mfa.MonteCarloOptimizationProcedure.SingleRun);
+            testCase.verifyEqual(service.CallCount,1);
+            testCase.verifyEqual(service.LastInput.Settings.SolverOptions.BraceVerificationNodes,0);
+            testCase.verifyTrue(any(observer.Messages == ...
+                "BRACE refits each Monte Carlo sample with one bounded search."));
+            testCase.verifyFalse(any(observer.Levels == "warning"));
+        end
+
+        function braceMonteCarloSampleWithoutFitIsExcluded(testCase)
+            context = testCase.analysisContext();
+            failure = MException("OpenMebius2:BRACE:NoRegularFit", ...
+                "No feasible regular EMU solution was found.");
+            service = helpers.MFAIterationServiceStub(failure);
+            solver = helpers.ConfidenceIntervalSolverStub();
+            [result,observer] = testCase.runBraceCI(context,service,'Monte Carlo',@() false,solver);
+            testCase.assertFalse(result.IsError,result.ErrorMessage);
+            testCase.verifyTrue(all(isnan(result.Output.flux)));
+            warnings = observer.Messages(observer.Levels == "warning");
+            testCase.verifyTrue(any(warnings == ...
+                "1 of 1 Monte Carlo samples found no fit and were excluded from the intervals."));
         end
 
         function fDistributionThresholdUsesAllParallelExperiments(testCase)
@@ -383,6 +542,72 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             context.setInitialResult(initial);
             context.setWorkflowResult(fitted);
 
+        end
+
+        function context = instContext()
+            context = MFAConfidenceIntervalApplicationWorkflowTest.analysisContext( ...
+                ExperimentCount=2);
+            context.setInstationaryInput(openmebius.mfa.InstationaryInput( ...
+                PoolSizes=2.5,TimePoints=[0;3]));
+        end
+
+        function [result,observer] = runInstGridSearch(context,service)
+            session = helpers.MFAResultSessionStub();
+            session.Progress.markFluxDistributionCompleted();
+            preparation = openmebius.application.analysis.MFAInputPreparationResult( ...
+                IsValid=true,ExperimentalData=context.ExperimentalData);
+            workflow = openmebius.application.analysis.MFAConfidenceIntervalWorkflow( ...
+                MFAIterationService=service);
+            cfg = openmebius.domain.batch.BatchConfig.defaultConfig();
+            cfg.isINSTMFA = true;
+            cfg.algorithm = 'inst-fisher';
+            cfg.isCalcCI = true;
+            cfg.CIConf.algorithm = 'Grid search';
+            cfg.CIConf.grid.executionMode = 'serial';
+            cfg.CIConf.grid.iteration = 1;
+            cfg.CIConf.grid.points = 2;
+            cfg.CIConf.grid.maximumTrial = 1;
+            cfg.CIConf.grid.reactions.id = "r2";
+            cfg.CIConf.grid.reactions.select = true;
+            ci = openmebius.application.analysis.MFAConfidenceIntervalRunSettingsMapper ...
+                .fromBatchConfig(cfg);
+            observer = helpers.AnalysisMessageObserverStub();
+            result = workflow.run(helpers.GridSearchModelStub(),ci,context,session, ...
+                preparation,PersistResult=false,MessageReporter=@(level,msg) observer.report(level,msg));
+        end
+
+        function [result,observer] = runBraceCI(context,service,method,cancel,monteCarloSolver)
+            session = helpers.MFAResultSessionStub();
+            session.Progress.markFluxDistributionCompleted();
+            preparation = openmebius.application.analysis.MFAInputPreparationResult( ...
+                IsValid=true,ExperimentalData=context.ExperimentalData);
+            intervals = openmebius.mfa.ConfidenceIntervalWorkflow();
+            if nargin >= 5
+                intervals = openmebius.mfa.ConfidenceIntervalWorkflow( ...
+                    MonteCarloSolver=monteCarloSolver);
+            end
+            workflow = openmebius.application.analysis.MFAConfidenceIntervalWorkflow( ...
+                ConfidenceIntervalWorkflow=intervals,MFAIterationService=service);
+            cfg = openmebius.domain.batch.BatchConfig.defaultConfig();
+            cfg.algorithm = 'brace';
+            cfg.brace.verificationNodes = 7;
+            cfg.isCalcCI = true;
+            cfg.CIConf.algorithm = method;
+            cfg.CIConf.grid.executionMode = 'serial';
+            cfg.CIConf.grid.intervalMode = 'fixed-delta';
+            cfg.CIConf.grid.delta = 1;
+            cfg.CIConf.grid.points = 3;
+            cfg.CIConf.grid.iteration = 4;
+            cfg.CIConf.grid.parallelIterations = true;
+            cfg.CIConf.grid.reactions.id = "r2";
+            cfg.CIConf.grid.reactions.select = true;
+            cfg.CIConf.MC.optimizationProcedure = 'multiple';
+            ci = openmebius.application.analysis.MFAConfidenceIntervalRunSettingsMapper ...
+                .fromBatchConfig(cfg);
+            observer = helpers.AnalysisMessageObserverStub();
+            result = workflow.run(helpers.GridSearchModelStub(),ci,context,session, ...
+                preparation,PersistResult=false,CancellationRequested=cancel, ...
+                MessageReporter=@(level,msg) observer.report(level,msg));
         end
 
         function path = sourcePath()

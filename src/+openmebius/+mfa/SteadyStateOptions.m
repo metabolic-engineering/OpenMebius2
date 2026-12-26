@@ -1,9 +1,24 @@
 classdef SteadyStateOptions
     % STEADYSTATEOPTIONS
-    % Validated nonlinear optimization options for steady-state MFA.
+    % Shared validated optimization options for steady-state and INST-MFA.
 
     properties (SetAccess = private)
         Algorithm (1, 1) string
+        InstTolerance (1,1) double
+        InstMaxIntegrationSteps (1,1) double
+        InstMaxRefinementLevels (1,1) double
+        InstReferenceRelativeTolerance (1,1) double
+        InstReferenceAbsoluteTolerance (1,1) double
+        InstMaxStepAttempts (1,1) double
+        InstMaxKrylovDirections (1,1) double
+        InstCollocationSteps (1,1) double
+        BraceMaxNodes (1, 1) double
+        BraceVerificationNodes (1, 1) double
+        BraceMaxSeconds (1, 1) double
+        BraceAbsoluteGap (1, 1) double
+        BraceRelativeGap (1, 1) double
+        BraceLocalStarts (1, 1) double
+        BraceFluxLimits double  % [fluxLB fluxUB] to check after the base fit
         MaxFunctionEvaluations (1, 1) double
         MaxIterations (1, 1) double
         FunctionTolerance (1, 1) double
@@ -30,7 +45,23 @@ classdef SteadyStateOptions
             arguments
                 options.Algorithm (1, 1) string {mustBeMember( ...
                     options.Algorithm, ...
-                    ["sqp", "sqp-legacy", "interior-point"])} = "sqp"
+                    ["sqp", "sqp-legacy", "interior-point", "brace", ...
+                    "inst-fisher", "inst-adjoint", "inst-collocation"])} = "sqp"
+                options.InstTolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-6
+                options.InstMaxIntegrationSteps (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 16384
+                options.InstMaxRefinementLevels (1,1) double {mustBeFinite,mustBeInteger,mustBeGreaterThanOrEqual(options.InstMaxRefinementLevels,2)} = 24
+                options.InstReferenceRelativeTolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-9
+                options.InstReferenceAbsoluteTolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-12
+                options.InstMaxStepAttempts (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 12
+                options.InstMaxKrylovDirections (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 20
+                options.InstCollocationSteps (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 4
+                options.BraceMaxNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBePositive} = 255
+                options.BraceVerificationNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 0
+                options.BraceMaxSeconds (1, 1) double {mustBeFinite, mustBePositive} = 60
+                options.BraceAbsoluteGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-6
+                options.BraceRelativeGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-4
+                options.BraceLocalStarts (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 8
+                options.BraceFluxLimits double {mustBeFinite} = []
                 options.MaxFunctionEvaluations (1, 1) double ...
                     {mustBeInteger, mustBePositive} = 1000000
                 options.MaxIterations (1, 1) double ...
@@ -64,6 +95,21 @@ classdef SteadyStateOptions
             end
 
             obj.Algorithm = options.Algorithm;
+            obj.InstTolerance = options.InstTolerance;
+            obj.InstMaxIntegrationSteps = options.InstMaxIntegrationSteps;
+            obj.InstMaxRefinementLevels = options.InstMaxRefinementLevels;
+            obj.InstReferenceRelativeTolerance = options.InstReferenceRelativeTolerance;
+            obj.InstReferenceAbsoluteTolerance = options.InstReferenceAbsoluteTolerance;
+            obj.InstMaxStepAttempts = options.InstMaxStepAttempts;
+            obj.InstMaxKrylovDirections = options.InstMaxKrylovDirections;
+            obj.InstCollocationSteps = options.InstCollocationSteps;
+            obj.BraceMaxNodes = options.BraceMaxNodes;
+            obj.BraceVerificationNodes = options.BraceVerificationNodes;
+            obj.BraceMaxSeconds = options.BraceMaxSeconds;
+            obj.BraceAbsoluteGap = options.BraceAbsoluteGap;
+            obj.BraceRelativeGap = options.BraceRelativeGap;
+            obj.BraceLocalStarts = options.BraceLocalStarts;
+            obj.BraceFluxLimits = options.BraceFluxLimits;
             obj.MaxFunctionEvaluations = options.MaxFunctionEvaluations;
             obj.MaxIterations = options.MaxIterations;
             obj.FunctionTolerance = options.FunctionTolerance;
@@ -74,18 +120,29 @@ classdef SteadyStateOptions
             obj.FiniteDifferenceStepSize = ...
                 options.FiniteDifferenceStepSize;
             obj.ScaleProblem = options.ScaleProblem;
-            obj.EnforceFluxBounds = options.EnforceFluxBounds;
+            analytic = options.Algorithm == "brace" || startsWith(options.Algorithm,"inst-");
+            obj.EnforceFluxBounds = options.EnforceFluxBounds || analytic;
             obj.RejectWorseThanInitial = options.RejectWorseThanInitial;
             obj.ObjectiveIncreaseTolerance = ...
                 options.ObjectiveIncreaseTolerance;
             obj.InitialFeasibilityTolerance = ...
                 options.InitialFeasibilityTolerance;
-            obj.StepSizeSearchEnabled = options.StepSizeSearchEnabled;
+            obj.StepSizeSearchEnabled = options.StepSizeSearchEnabled && ~analytic;
             obj.IncludeConfiguredStep = options.IncludeConfiguredStep;
             obj.MaxStepSizeCandidates = options.MaxStepSizeCandidates;
             obj.StepSizeCandidates = options.StepSizeCandidates;
 
         end % constructor
+
+        function obj = withoutBraceVerification(obj)
+            % The independent certificate and the check of the flux bounds
+            % apply to the base fit. Refits for confidence intervals keep
+            % the numerical search alone.
+
+            obj.BraceVerificationNodes = 0;
+            obj.BraceFluxLimits = [];
+
+        end % withoutBraceVerification
 
         function stepSizes = finiteDifferenceStepSizes(obj)
 

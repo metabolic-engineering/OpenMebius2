@@ -365,7 +365,7 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
                 "Perturbate efflux:"));
             progressMessage = messages.Messages(contains( ...
                 messages.Messages, ...
-                "Number of valid flux distributions:"));
+                "Valid starting points:"));
             testCase.verifyFalse(result.IsError);
             testCase.verifyNumElements(boundMessage, 1);
             testCase.verifyTrue(contains(boundMessage, "reaction=v2"));
@@ -375,9 +375,8 @@ classdef InitialFluxWorkflowContractTest < matlab.unittest.TestCase
             testCase.verifyTrue(contains( ...
                 boundMessage, "samplingBounds=[0.3, 0.7]"));
             testCase.verifyNumElements(progressMessage, 1);
-            testCase.verifyTrue(contains( ...
-                progressMessage, "Number of valid flux distributions: 2"));
-            testCase.verifyTrue(contains(progressMessage, "Elapsed time:"));
+            testCase.verifyMatches(progressMessage, ...
+                "^Valid starting points: 2 \(\d{2}:\d{2}:\d{2}\)$");
             testCase.verifyEqual(sort(result.Fluxes(2, :)), [0.4, 0.6]);
 
         end

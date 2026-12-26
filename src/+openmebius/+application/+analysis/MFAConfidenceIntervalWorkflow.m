@@ -8,6 +8,11 @@ classdef MFAConfidenceIntervalWorkflow
         FitStatistics
     end
 
+    properties (Constant, Access = private)
+        % Restarts of a nonconverged INST profile refit from its last point.
+        InstProfileRestartCount = 2
+    end
+
     methods
 
         function obj = MFAConfidenceIntervalWorkflow(options)
@@ -70,6 +75,8 @@ classdef MFAConfidenceIntervalWorkflow
                 settings.ConfidenceIntervalSettings.Method == ...
                 openmebius.mfa ...
                 .ConfidenceIntervalMethod.GridSearch;
+            isBrace = settings.IterationSettings.SolverOptions.Algorithm == "brace";
+            isInstationary = settings.IterationSettings.AnalysisMode.isInstationary();
 
             if ~isempty(runContext.InitialResult)
                 initialProblem = runContext.InitialResult.Problem;
@@ -89,6 +96,7 @@ classdef MFAConfidenceIntervalWorkflow
 
             profileReporter = reporter;
             iterationReporter = reporter;
+            profileOptions = {};
 
             if isMonteCarlo
                 % Monte Carlo iterations run on parallel workers. Desktop
@@ -103,8 +111,23 @@ classdef MFAConfidenceIntervalWorkflow
                 % UI and application notification callbacks are not
                 % guaranteed to be executable on parallel workers.
                 profileReporter = @(~, ~) [];
+            elseif isGridSearch && (isInstationary || isBrace)
+                % A serial refit by a dedicated solver can take minutes.
+                profileOptions = {'CancellationRequested', options.CancellationRequested};
             end
 
+            if isBrace && hasFluxDistribution && (isGridSearch || isMonteCarlo)
+                unit = "grid point";
+                if isMonteCarlo
+                    unit = "Monte Carlo sample";
+                end
+                reporter("info", "BRACE refits each " + unit + ...
+                    " with one bounded search.");
+            end
+
+            % Keep client callbacks out of the worker's captured options.
+            experimentalMDV = options.ExperimentalMDV;
+            substrateEMUs = options.SubstrateEMUs;
             profileIterationFunction = ...
                 @(rightHandSide, Aeq, beq, initialValues) ...
                 obj.runProfileIteration( ...
@@ -112,13 +135,14 @@ classdef MFAConfidenceIntervalWorkflow
                 settings.IterationSettings, ...
                 runContext, ...
                 inputPreparation, ...
-                options.ExperimentalMDV, ...
+                experimentalMDV, ...
                 rightHandSide, ...
-                options.SubstrateEMUs, ...
+                substrateEMUs, ...
                 Aeq, ...
                 beq, ...
                 initialValues, ...
-                profileReporter ...
+                profileReporter, profileOptions, ...
+                objectiveThreshold ...
                 );
 
             result = obj.ConfidenceIntervalWorkflow.run( ...
@@ -148,6 +172,40 @@ classdef MFAConfidenceIntervalWorkflow
                 ProgressReporter = options.ProgressReporter, ...
                 CancellationRequested = ...
                 options.CancellationRequested);
+
+            if isGridSearch && (isInstationary || isBrace) && ...
+                    result.IsCalculated && ~result.IsCanceled
+                label = "INST";
+                article = "An";
+                if isBrace
+                    label = "BRACE";
+                    article = "A";
+                end
+                unresolved = obj.describeUnresolvedEndpoints(model, result);
+                if unresolved ~= ""
+                    reporter("warning", ...
+                        "Unresolved " + label + " profile endpoints are stored as NaN: " + ...
+                        unresolved + ". Check refit convergence.");
+                end
+                costs = result.Output.profile.MinimumSumOfSquares;
+                tolerance = settings.IterationSettings.SolverOptions.ObjectiveIncreaseTolerance;
+                if any(costs < bestObjective - tolerance, "all")
+                    reporter("warning", article + " " + label + ...
+                        " profile improved the reference RSS. " + ...
+                        "Refit before interpreting the intervals.");
+                end
+            end
+
+            if isMonteCarlo && result.IsCalculated && ~result.IsCanceled && ...
+                    isstruct(result.Output) && isfield(result.Output, "flux")
+                failed = nnz(any(isnan(result.Output.flux), 1));
+                if failed > 0
+                    reporter("warning", compose( ...
+                        "%d of %d Monte Carlo samples found no fit and were " + ...
+                        "excluded from the intervals.", ...
+                        failed, size(result.Output.flux, 2)));
+                end
+            end
 
             if options.PersistResult && ...
                     result.Method == "Monte Carlo" && ...
@@ -265,7 +323,8 @@ classdef MFAConfidenceIntervalWorkflow
                 GrowthRateStandardDeviation = ...
                 inputPreparation.GrowthRateStandardDeviation, ...
                 GrowthRateFree = inputPreparation.GrowthRateFree, ...
-                SubstrateEMUs = substrateEMUs);
+                SubstrateEMUs = substrateEMUs, ...
+                InstationaryInput = runContext.InstationaryInput);
 
         end % method createIterationInput
 
@@ -283,9 +342,12 @@ classdef MFAConfidenceIntervalWorkflow
                 rightHandSide, ...
                 substrateEMUs);
 
-            result = obj.MFAIterationService.run( ...
+            result = openmebius.application.analysis ...
+                .MFAConfidenceIntervalWorkflow.runRefit( ...
+                @() obj.MFAIterationService.run( ...
                 input, ...
-                MessageReporter = reporter);
+                MessageReporter = reporter), ...
+                input);
 
         end % method runIteration
 
@@ -293,7 +355,8 @@ classdef MFAConfidenceIntervalWorkflow
                 obj, model, settings, runContext, inputPreparation, ...
                 experimentalMDV, rightHandSide, substrateEMUs, ...
                 equalityMatrix, equalityRightHandSide, ...
-                initialIndependentValues, reporter)
+                initialIndependentValues, reporter, profileOptions, ...
+                objectiveThreshold)
 
             input = obj.createIterationInput( ...
                 model, ...
@@ -304,16 +367,177 @@ classdef MFAConfidenceIntervalWorkflow
                 rightHandSide, ...
                 substrateEMUs);
 
-            result = obj.MFAIterationService.run( ...
+            refit = @(startValues) openmebius.application.analysis ...
+                .MFAConfidenceIntervalWorkflow.runRefit( ...
+                @() obj.MFAIterationService.run( ...
                 input, ...
-                InitialIndependentValues = ...
-                initialIndependentValues, ...
+                profileOptions{:}, ...
+                InitialIndependentValues = startValues, ...
                 LinearEqualityMatrix = equalityMatrix, ...
                 LinearEqualityRightHandSide = ...
                 equalityRightHandSide, ...
-                MessageReporter = reporter);
+                MessageReporter = reporter), ...
+                input);
+
+            result = refit(initialIndependentValues);
+
+            if settings.AnalysisMode.isInstationary()
+                result = openmebius.application.analysis ...
+                    .MFAConfidenceIntervalWorkflow.resolveInstationaryRefit( ...
+                    result, ...
+                    refit, ...
+                    objectiveThreshold, ...
+                    settings.SolverOptions.ObjectiveIncreaseTolerance);
+            end
 
         end % method runProfileIteration
+
+        function text = describeUnresolvedEndpoints(~, model, result)
+
+            lowerMissing = isnan(result.LowerBounds(:));
+            upperMissing = isnan(result.UpperBounds(:));
+            missing = lowerMissing | upperMissing;
+            text = "";
+
+            if ~any(missing)
+                return
+            end
+
+            indices = (1:numel(missing)).';
+
+            if isstruct(result.Output) && isfield(result.Output, "profile") && ...
+                    numel(result.Output.profile.FluxIndices) == numel(missing)
+                indices = result.Output.profile.FluxIndices(:);
+            end
+
+            % Profile indices address model rows; biomass follows the last row.
+            reactionIDs = string( ...
+                model.getModelTable().Properties.RowNames(:));
+            reactionIDs(end + 1, 1) = "biomass";
+            labels = "#" + string(indices);
+            known = indices >= 1 & indices <= numel(reactionIDs);
+            labels(known) = reactionIDs(indices(known));
+
+            sides = repmat("lower", numel(missing), 1);
+            sides(upperMissing) = "upper";
+            sides(lowerMissing & upperMissing) = "lower and upper";
+            text = strjoin( ...
+                labels(missing) + " (" + sides(missing) + ")", ", ");
+
+        end % method describeUnresolvedEndpoints
+
+    end
+
+    methods (Static, Access = private)
+
+        function result = runRefit(refit, input)
+            % BRACE raises an error when a refit has no regular feasible
+            % solution, for example when a fixed rate forces zero turnover.
+            % Record a failed refit instead of stopping the whole interval.
+            % The grid point stays unresolved and the Monte Carlo sample
+            % is excluded.
+
+            if input.Settings.SolverOptions.Algorithm ~= "brace"
+                result = refit();
+                return
+            end
+
+            try
+                result = refit();
+            catch exception
+                if ~ismember(string(exception.identifier), [ ...
+                        "OpenMebius2:BRACE:Infeasible", ...
+                        "OpenMebius2:BRACE:NoRegularFit", ...
+                        "OpenMebius2:BRACE:InconsistentBounds"])
+                    rethrow(exception)
+                end
+                problem = input.Problem;
+                result = openmebius.mfa.MFAIterationResult( ...
+                    IndependentValues = nan(nnz(problem.IndependentMask), 1), ...
+                    Flux = nan(size(problem.Stoichiometry, 2), 1), ...
+                    MDV = [], ...
+                    ObjectiveValue = inf, ...
+                    ExitFlag = -2, ...
+                    ErrorMessage = string(exception.message));
+            end
+
+        end % method runRefit
+
+        function result = resolveInstationaryRefit( ...
+                result, refit, objectiveThreshold, tolerance)
+            % A trust-region refit can stop on repeatedly rejected steps or
+            % a failed subproblem. Restart from its last feasible point while
+            % the RSS keeps decreasing.
+
+            for restart = 1:openmebius.application.analysis ...
+                    .MFAConfidenceIntervalWorkflow.InstProfileRestartCount
+
+                if ~openmebius.application.analysis ...
+                        .MFAConfidenceIntervalWorkflow.isRestartable(result)
+                    break
+                end
+
+                retry = refit(result.IndependentValues);
+
+                if ~openmebius.application.analysis ...
+                        .MFAConfidenceIntervalWorkflow.isFeasibleFit(retry)
+                    break
+                end
+
+                improved = retry.ObjectiveValue < ...
+                    result.ObjectiveValue - tolerance;
+
+                if retry.ObjectiveValue <= result.ObjectiveValue + tolerance
+                    result = retry;
+                end
+
+                if ~improved
+                    break
+                end
+
+            end
+
+            if openmebius.application.analysis ...
+                    .MFAConfidenceIntervalWorkflow.isFeasibleFit(result) && ...
+                    result.ExitFlag > 0
+                return
+            end
+
+            % Any feasible fit bounds the profile minimum from above. A
+            % nonconverged RSS at or below the threshold therefore still
+            % places the fixed rate inside the interval. Above the threshold
+            % the crossing stays unresolved, so the grid solver omits it.
+            if ~(openmebius.application.analysis ...
+                    .MFAConfidenceIntervalWorkflow.isFeasibleFit(result) && ...
+                    result.ObjectiveValue <= objectiveThreshold)
+                result = [];
+            end
+
+        end % method resolveInstationaryRefit
+
+        function tf = isFeasibleFit(result)
+
+            tf = isa(result, 'openmebius.mfa.MFAIterationResult') && ...
+                isscalar(result) && ~result.IsError && ...
+                isfinite(result.ObjectiveValue);
+
+        end % method isFeasibleFit
+
+        function tf = isRestartable(result)
+
+            tf = openmebius.application.analysis ...
+                .MFAConfidenceIntervalWorkflow.isFeasibleFit(result) && ...
+                result.ExitFlag <= 0 && ...
+                ~isempty(result.IndependentValues) && ...
+                all(isfinite(result.IndependentValues));
+
+            if tf && isfield(result.Output, "status")
+                % A retained initial fit restarts from the same point.
+                tf = ~ismember(string(result.Output.status), ...
+                    ["canceled", "initial fit retained"]);
+            end
+
+        end % method isRestartable
 
     end
 

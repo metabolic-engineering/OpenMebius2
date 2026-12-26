@@ -11,6 +11,7 @@ classdef EMUNetworkSnapshot
         GlobalAnEMUName = {}
         GlobalAnEMUNameMetabolite = {}
         GlobalAnList = []
+        DMBlocks cell = {}  % Per-size blocks in upstream-to-downstream order
         GlobalBn = []
         GlobalBnEMUName = {}
         GlobalBnEMUNameMetabolite = {}
@@ -106,7 +107,18 @@ classdef EMUNetworkSnapshot
                 .EMUNetworkSnapshot.valueOrDefault( ...
                 payload, "globalMDVSize", 0);
 
+            % Derive the solve order on construction, including for old
+            % caches. It is independent of the fitted fluxes.
+            obj.DMBlocks = obj.decomposeAn(obj.GlobalAn);
+
         end % constructor
+
+        function obj = withCn(obj, matrix, diagonal)
+            % Completing an older cache does not change EMU dependencies.
+            obj.GlobalCn = matrix;
+            obj.GlobalCnDiag = diagonal;
+
+        end % withCn
 
         function payload = toStruct(obj)
 
@@ -136,6 +148,52 @@ classdef EMUNetworkSnapshot
                 "globalMDVSize", obj.GlobalMDVSize);
 
         end % toStruct
+
+        function bySize = decomposeAn(obj, an)
+            % Each row depends on the columns of An. The other inputs
+            % (Yn) are substrates or convolutions of smaller EMUs.
+            info = obj.TableEMUSizeInfo;
+            bySize = cell(height(info), 1);
+            if ~ismember("An", info.Properties.VariableNames)
+                return
+            end
+
+            entries = obj.GlobalAnList;
+            for k = 1:height(info)
+                n = info.An(k);
+                if n == 0
+                    continue
+                end
+
+                % A structural diagonal pairs each equation with its own
+                % state, even for zero turnover or a missing diagonal.
+                pattern = speye(n);
+                if ~isempty(an)
+                    pattern = pattern | sparse(an(1:n, 1:n, k));
+                end
+                if ~isempty(entries)
+                    edges = entries(entries(:, 1) == k & entries(:, 5) ~= 0, :);
+                    pattern = pattern | sparse( ...
+                        edges(:, 3), edges(:, 4), 1, n, n);
+                end
+
+                % dmperm gives upper block triangular order. Solve from
+                % the bottom right, retaining the original EMU indices.
+                [order, ~, bounds, ~] = dmperm(pattern);
+                count = numel(bounds) - 1;
+                blocks = repmat(struct("Rows", [], "Upstream", []), 1, count);
+                for b = 1:count
+                    j = count - b + 1;
+                    rows = order(bounds(j):bounds(j + 1) - 1);
+                    inputs = any(pattern(rows, :), 1);
+                    inputs(rows) = false;
+                    blocks(b).Rows = rows;
+                    blocks(b).Upstream = find(inputs);
+                end
+                bySize{k} = blocks;
+            end
+
+        end % decomposeAn
 
     end % methods
 

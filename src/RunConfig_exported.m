@@ -220,6 +220,7 @@ classdef RunConfig_exported < matlab.apps.AppBase
         function initializeView(app, context)
 
             app.initializeGridParallelIterationsControl();
+            openmebius.presentation.batch.BetaControls.install(app);
             app.initializeInitialFluxTimeoutControl();
             app.Session = context.Session;
             app.Presenter = context.Presenter;
@@ -309,6 +310,7 @@ classdef RunConfig_exported < matlab.apps.AppBase
 
             app.IterationSpinner.Value = viewModel.Iteration;
             app.AlgorithmDropDown.Value = viewModel.Algorithm;
+            openmebius.presentation.batch.BetaControls.render(app, viewModel);
             app.LargeScaleCheckBox.Value = viewModel.LargeScale;
             app.FluxLBEditField.Value = viewModel.FluxLowerBound;
             app.FluxUBEditField.Value = viewModel.FluxUpperBound;
@@ -886,6 +888,7 @@ classdef RunConfig_exported < matlab.apps.AppBase
                 .RunConfigViewModel();
             viewModel.Iteration = app.IterationSpinner.Value;
             viewModel.Algorithm = app.AlgorithmDropDown.Value;
+            viewModel = openmebius.presentation.batch.BetaControls.collect(app, viewModel);
             viewModel.LargeScale = app.LargeScaleCheckBox.Value;
             viewModel.FluxLowerBound = app.FluxLBEditField.Value;
             viewModel.FluxUpperBound = app.FluxUBEditField.Value;

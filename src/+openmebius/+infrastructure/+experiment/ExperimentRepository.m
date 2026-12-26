@@ -201,7 +201,7 @@ classdef ExperimentRepository < handle
                 if isfile(destinationFile)
                     report.SkippedFiles(end + 1, 1) = fileName;
                     report.Messages(end + 1, 1) = ...
-                        "File already exists in the experiment directory: " + fileName;
+                        "Skipped " + fileName + " (already exists).";
                     continue
                 end
 
@@ -212,12 +212,12 @@ classdef ExperimentRepository < handle
                         "OpenMebius2:ExperimentRepository:CopyFailed", ...
                         "Failed to import experiment file %s: %s", ...
                         sourceFile, ...
-                        string(copyMessage));
+                        strtrim(string(copyMessage)));
                 end
 
                 report.ImportedFiles(end + 1, 1) = fileName;
                 report.Messages(end + 1, 1) = ...
-                    "File imported successfully: " + fileName;
+                    "Imported " + fileName;
             end
 
         end % importFiles

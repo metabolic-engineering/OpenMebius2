@@ -189,6 +189,85 @@ classdef MainApplicationControllerTest < matlab.unittest.TestCase
 
         end
 
+        function reportsRemovedBatchesBeforeRunStarts(testCase)
+
+            fixture = MainApplicationControllerTest.fixture();
+            batch = helpers.BatchOperationStub();
+            fixture.Session.replaceProject( ...
+                fixture.Project, "model", "experiments", batch, "result");
+            batchController = openmebius.application.batch ...
+                .BatchOperationController( ...
+                ArtifactRepository = helpers.ResultArtifactRepositoryStub());
+            events = strings(1, 0);
+            runController = openmebius.application.batch ...
+                .BatchRunController(Runner = @recordRun);
+            controller = MainApplicationControllerTest.controller( ...
+                fixture, ...
+                BatchController = batchController, ...
+                BatchRunController = runController);
+
+            controller.runBatch("result", ResultReporter = @recordResult);
+            testCase.verifyEqual(events, "run");
+
+            events = strings(1, 0);
+            controller.removeBatches(["batch-a"; "batch-b"]);
+            controller.runBatch("result", ResultReporter = @recordResult);
+            testCase.verifyEqual(events, ["batch-a+batch-b", "run"]);
+
+            events = strings(1, 0);
+            controller.runBatch("result", ResultReporter = @recordResult);
+            testCase.verifyEqual(events, "run");
+
+            function recordResult(resultData)
+                events(end + 1) = join(resultData.ID, "+");
+            end
+
+            function result = recordRun(~, ~)
+                events(end + 1) = "run";
+                result = openmebius.application.batch ...
+                    .BatchExecutionResult(true);
+            end
+
+        end
+
+        function refusesBatchRemovalDuringRun(testCase)
+
+            fixture = MainApplicationControllerTest.fixture();
+            batch = helpers.BatchOperationStub();
+            fixture.Session.replaceProject( ...
+                fixture.Project, "model", "experiments", batch, "result");
+            artifacts = helpers.ResultArtifactRepositoryStub();
+            batchController = openmebius.application.batch ...
+                .BatchOperationController(ArtifactRepository = artifacts);
+            runController = openmebius.application.batch ...
+                .BatchRunController(Runner = @removeDuringRun);
+            controller = MainApplicationControllerTest.controller( ...
+                fixture, ...
+                BatchController = batchController, ...
+                BatchRunController = runController);
+            duringRun = [];
+
+            runOutcome = controller.runBatch("result");
+
+            testCase.verifyTrue(runOutcome.isFailure());
+            testCase.verifyTrue(duringRun.isFailure());
+            testCase.verifySubstring(duringRun.ErrorMessage, "run");
+            testCase.verifyEmpty(artifacts.DeletedBatchIds);
+            testCase.verifyEmpty(batch.RemovedIds);
+
+            % A failed run must not block removal afterwards.
+            afterRun = controller.removeBatches("batch-a");
+
+            testCase.verifyTrue(afterRun.isSuccess());
+            testCase.verifyEqual(batch.RemovedIds, "batch-a");
+
+            function result = removeDuringRun(~, ~) %#ok<STOUT>
+                duringRun = controller.removeBatches("batch-a");
+                error("OpenMebius2:Test:RunFailed", "Run failed.");
+            end
+
+        end
+
     end
 
     methods (Static, Access = private)

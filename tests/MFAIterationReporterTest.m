@@ -29,8 +29,7 @@ classdef MFAIterationReporterTest < matlab.unittest.TestCase
                 observer.Levels, ["info"; "warning"]);
             testCase.verifyEqual( ...
                 observer.Messages(1), ...
-                "Hybrid GA optimization is temporarily disabled. " + ...
-                "Using FMINCON only.");
+                "Hybrid GA disabled. Using FMINCON.");
             testCase.verifyEqual( ...
                 observer.Messages(2), "solver option warning");
 
@@ -69,12 +68,11 @@ classdef MFAIterationReporterTest < matlab.unittest.TestCase
             testCase.verifyEqual(observer.Levels, "info");
             testCase.verifyEqual( ...
                 observer.Messages, ...
-                "Nonlinear optimization for instationary MFA " + ...
-                "completed. RSS:     1.00.");
+                "INST-MFA fit RSS 1");
 
         end
 
-        function formatsRSSAsFixedWidthWithElapsedTime(testCase)
+        function formatsRSSWithElapsedTime(testCase)
 
             observer = helpers.AnalysisMessageObserverStub();
             reporter = MFAIterationReporterTest.reporter(observer);
@@ -88,12 +86,11 @@ classdef MFAIterationReporterTest < matlab.unittest.TestCase
 
             testCase.verifyEqual( ...
                 observer.Messages, ...
-                "Nonlinear optimization completed. RSS:    12.35. " + ...
-                "Elapsed: 5.35 sec.");
+                "MFA fit RSS 12.345 (5.35 s)");
 
         end
 
-        function padsShortRSSAndDisplaysOverflowAsInf(testCase)
+        function keepsLargeFiniteRSSValuesFinite(testCase)
 
             observer = helpers.AnalysisMessageObserverStub();
             reporter = MFAIterationReporterTest.reporter(observer);
@@ -113,9 +110,7 @@ classdef MFAIterationReporterTest < matlab.unittest.TestCase
 
             testCase.verifyEqual( ...
                 observer.Messages, ...
-                ["Nonlinear optimization completed. RSS:     1.20."; ...
-                "Nonlinear optimization completed. RSS: 99999.99."; ...
-                "Nonlinear optimization completed. RSS:      Inf."]);
+                ["MFA fit RSS 1.2"; "MFA fit RSS 99999.99"; "MFA fit RSS 100000"]);
 
         end
 
@@ -132,7 +127,7 @@ classdef MFAIterationReporterTest < matlab.unittest.TestCase
             testCase.verifyEqual(observer.Levels, "error");
             testCase.verifyEqual( ...
                 observer.Messages, ...
-                "Nonlinear optimization failed. solver failed");
+                "MFA fit failed. solver failed");
 
         end
 
@@ -148,7 +143,7 @@ classdef MFAIterationReporterTest < matlab.unittest.TestCase
 
             testCase.verifyEqual(observer.Levels, "error");
             testCase.verifyEqual( ...
-                observer.Messages, "Nonlinear optimization failed.");
+                observer.Messages, "MFA fit failed.");
 
         end
 

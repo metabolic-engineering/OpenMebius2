@@ -99,6 +99,15 @@ classdef GridSearchConfidenceIntervalSettings
 
         end
 
+        function obj = withSingleTrial(obj)
+            % A deterministic solver gains nothing from repeated starts.
+            % Without trials to distribute, parallel runs use reactions.
+
+            obj.IterationCount = 1;
+            obj.ParallelIterations = false;
+
+        end
+
     end
 
     methods (Static, Access = private)

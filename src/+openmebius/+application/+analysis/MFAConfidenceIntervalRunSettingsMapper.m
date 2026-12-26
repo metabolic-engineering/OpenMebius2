@@ -10,6 +10,13 @@ classdef MFAConfidenceIntervalRunSettingsMapper
             end
 
             iterationConfig = config;
+            if isfield(config,'algorithm') && startsWith(lower(string(config.algorithm)),"inst-") && ...
+                    openmebius.domain.batch.InheritedBatchConfig.isInherited(config)
+                % A refit may have its own numerical budget. Keep the saved
+                % optimization and the experimental specification unchanged.
+                iterationConfig.INSTMFA = openmebius.domain.batch.BatchConfig ...
+                    .instSolverOptions(config,true);
+            end
 
             if ~isfield(iterationConfig, 'isINSTMFA') || ...
                     isempty(iterationConfig.isINSTMFA)

@@ -302,6 +302,89 @@ classdef ResultPlotRenderer
             state.Handles = [state.Patches(:); state.Labels(:)];
             openmebius.presentation.result.ResultPlotRenderer.finish(ax, state, data);
         end
+
+        function beta(ax, data, showGap)
+            % Plots a BRACE search. OpenMebius2.mlapp uses the former name
+            % for this method and the plot kinds beta-bounds and beta-gap.
+            import openmebius.presentation.result.ResultPlotRenderer
+            state = ResultPlotRenderer.begin(ax, "brace-" + string(showGap));
+            if state.Ready && isequaln(state.Data, data)
+                return
+            end
+            trace = data.BraceTrace;
+            if isempty(trace) || size(trace, 2) ~= 9 || ~ismember(trace(end, 9), 1:6)
+                ResultPlotRenderer.clear(ax);
+                return
+            end
+            t = trace(:, 1);
+            status = openmebius.mfa.BraceSolver.statusText(trace(end, 9));
+            if showGap
+                y = trace(:, 6:7);
+                names = ["Remaining gap", "Tolerance"];
+                label = "Absolute RSS gap";
+                useLog = all(y > 0, "all");
+            else
+                y = trace(:, 4:5);
+                names = ["Best feasible", "Lower bound"];
+                label = "Weighted RSS";
+                useLog = all(y > 0, "all") && (max(y, [], "all") > 100 * min(y, [], "all") || ...
+                    (isfield(data, 'UseLogScale') && data.UseLogScale));
+            end
+            if ~state.Ready
+                hold(ax, 'on');
+                state.First = stairs(ax, t, y(:, 1), 'LineWidth', 2, ...
+                    'DisplayName', names(1), 'Color', '#1683C1');
+                state.Second = stairs(ax, t, y(:, 2), '--', 'LineWidth', 1.8, ...
+                    'DisplayName', names(2), 'Color', '#D96922');
+                state.Last = plot(ax, t(end), y(end, 1), 'o', 'MarkerSize', 6, ...
+                    'MarkerFaceColor', '#1683C1', 'MarkerEdgeColor', '#1683C1', ...
+                    'HandleVisibility', 'off');
+                hold(ax, 'off');
+                ax.FontSize = 12;
+                grid(ax, 'on');
+                ax.GridAlpha = 0.15;
+                ax.YMinorGrid = 'off';
+                xlabel(ax, 'Elapsed time (s)');
+                ylabel(ax, label);
+                legend(ax, 'show', 'Location', 'best', 'Box', 'off');
+                state.Handles = [state.First; state.Second; state.Last];
+            end
+            ax.YScale = 'linear';
+            ax.YLimMode = 'auto';
+            set(state.First, 'XData', t, 'YData', y(:, 1));
+            set(state.Second, 'XData', t, 'YData', y(:, 2));
+            set(state.Last, 'XData', t(end), 'YData', y(end, 1));
+            bottom = min(y, [], "all");
+            top = max(y, [], "all");
+            if useLog
+                ax.YScale = 'log';
+                pad = max(1.2, (top / bottom)^0.06);
+                ax.YLim = [bottom / pad, top * pad];
+            else
+                pad = 0.07 * max([top - bottom, 0.1 * top, eps]);
+                ax.YLim = [bottom - pad, top + pad];
+            end
+            span = max(1e-6, t(end) - t(1));
+            ax.XLim = [max(0, t(1) - 0.02 * span), t(end) + 0.04 * span];
+            if numel(t) == 1
+                ax.XLim = [0, max(1e-6, t(end) * 1.06)];
+                state.Second.Marker = 's';
+            else
+                state.Second.Marker = 'none';
+            end
+            title(ax, "BRACE  /  " + string(data.Title) + "  /  " + status, ...
+                'Interpreter', 'none', 'FontSize', 13);
+            if showGap
+                summary = compose("Gap %.5g    Tolerance %.4g    %d evaluations", ...
+                    trace(end, 6), trace(end, 7), trace(end, 3));
+            else
+                summary = compose("Best %.5g    Lower %.5g    %d nodes", ...
+                    trace(end, 4), trace(end, 5), trace(end, 2));
+            end
+            subtitle(ax, summary, 'FontSize', 10);
+            ResultPlotRenderer.finish(ax, state, data);
+        end
+
     end
 
     methods (Static, Access = private)

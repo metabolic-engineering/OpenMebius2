@@ -79,6 +79,19 @@ classdef RunConfigBatchStub < handle
 
         end
 
+        function value = getBatchINSTMFAPoolTable(obj, ~)
+            inst = obj.Config.INSTMFA;
+            value = table(string(inst.poolMetabolite(:)),inst.poolSize(:), ...
+                VariableNames=["Metabolite","PoolSize"]);
+        end
+
+        function [value,editable] = getBatchINSTMFATimePoints(obj, ~)
+            inst = obj.Config.INSTMFA;
+            value = table(string(inst.timePointsExpName(:)),inst.timePoints(:), ...
+                VariableNames=["TimePointExpName","TimePoint"]);
+            editable = [false true];
+        end
+
         function tableData = getBatchGridReactionTable(obj, ~)
 
             reactionIDs = ["R1"; "R2"];

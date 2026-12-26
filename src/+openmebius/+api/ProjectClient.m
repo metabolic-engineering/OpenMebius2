@@ -1,5 +1,5 @@
 classdef ProjectClient < handle
-    % PROJECTCLIENT Public, noninteractive API for steady-state MFA projects.
+    % PROJECTCLIENT Public, noninteractive API for MFA projects.
     % Use ProjectClient.create or ProjectClient.open, then importExperiments,
     % calculateMDV, addBatch, run, and getFluxTable. Commands persist changes
     % and throw identified exceptions on failure. No App Designer is started.
@@ -231,7 +231,8 @@ classdef ProjectClient < handle
             end
             obj.requireExperiments(options.Experiments(:));
             config = openmebius.domain.batch.BatchConfig.normalize(options.Config);
-            obj.requireSteadyState(config);
+            config = openmebius.application.project.ProjectValidationService ...
+                .checkTimeCourse(config,options.Experiments);
             if string(config.inheritedFrom) ~= "" || string(table.config(row).inheritedFrom) ~= ""
                 error("OpenMebius2:API:InheritedBatchNotSupported", "Inherited batches cannot be edited here.");
             end
@@ -360,7 +361,8 @@ classdef ProjectClient < handle
             names = options.Experiments(:);
             obj.requireExperiments(names);
             config = openmebius.domain.batch.BatchConfig.normalize(options.Config);
-            obj.requireSteadyState(config);
+            config = openmebius.application.project.ProjectValidationService ...
+                .checkTimeCourse(config,names);
             if string(config.inheritedFrom) ~= ""
                 error("OpenMebius2:API:InheritedBatchNotSupported", ...
                     "addBatch creates ordinary batches, not inherited results.");
@@ -532,7 +534,8 @@ classdef ProjectClient < handle
             if ismissing(path) || strlength(strtrim(path)) == 0
                 error("OpenMebius2:API:EmptyPath", "Specify a nonempty path.");
             end
-            path = string(java.io.File(char(path)).getCanonicalPath());
+            path = openmebius.infrastructure.filesystem.DirectoryStore ...
+                .absolutePath(path);
         end
 
         function requireSuccess(outcome)
@@ -549,7 +552,7 @@ classdef ProjectClient < handle
         function requireSteadyState(config)
             if config.isINSTMFA
                 error("OpenMebius2:API:UnsupportedAnalysis", ...
-                    "This API currently supports steady-state MFA only.");
+                    "Script export currently supports steady-state MFA only.");
             end
         end
     end

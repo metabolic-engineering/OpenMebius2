@@ -3,7 +3,30 @@ classdef JsonFileStore
     % Reads and writes JSON files without depending on legacy status state.
     % object.
 
+    properties (SetAccess = immutable)
+        % Sync clients and virus scanners can hold the target file open
+        % briefly; replacing it is retried before the write fails.
+        ReplaceAttemptCount (1, 1) double ...
+            {mustBeInteger, mustBePositive} = 10
+        ReplaceRetryDelaySeconds (1, 1) double ...
+            {mustBeNonnegative} = 0.2
+    end
+
     methods
+
+        function obj = JsonFileStore(options)
+
+            arguments
+                options.ReplaceAttemptCount (1, 1) double ...
+                    {mustBeInteger, mustBePositive} = 10
+                options.ReplaceRetryDelaySeconds (1, 1) double ...
+                    {mustBeNonnegative} = 0.2
+            end
+
+            obj.ReplaceAttemptCount = options.ReplaceAttemptCount;
+            obj.ReplaceRetryDelaySeconds = options.ReplaceRetryDelaySeconds;
+
+        end % JsonFileStore
 
         function data = read(~, pathFile)
 
@@ -33,10 +56,10 @@ classdef JsonFileStore
 
         end % read
 
-        function writeAtomically(~, pathFile, data)
+        function writeAtomically(obj, pathFile, data)
 
             arguments
-                ~
+                obj
                 pathFile (1, 1) string
                 data
             end
@@ -70,7 +93,7 @@ classdef JsonFileStore
                     "OpenMebius2:JsonFileStore:OpenTempFileFailed", ...
                     "Temporary JSON file cannot be opened: %s (%s)", ...
                     tempFile, ...
-                    openMessage);
+                    strtrim(openMessage));
             end
 
             try
@@ -99,7 +122,7 @@ classdef JsonFileStore
                     tempFile);
             end
 
-            [isMoved, moveMessage] = movefile(tempFile, pathFile, 'f');
+            [isMoved, moveMessage] = obj.replaceFile(tempFile, pathFile);
 
             if ~isMoved
                 error( ...
@@ -112,6 +135,32 @@ classdef JsonFileStore
             clear tempFileCleanup
 
         end % writeAtomically
+
+    end % methods
+
+    methods (Access = private)
+
+        function [isMoved, moveMessage] = replaceFile(obj, tempFile, pathFile)
+
+            for attempt = 1:obj.ReplaceAttemptCount
+
+                [isMoved, moveMessage] = movefile(tempFile, pathFile, 'f');
+
+                if isMoved
+                    return
+                end
+
+                if attempt < obj.ReplaceAttemptCount
+                    pause(obj.ReplaceRetryDelaySeconds);
+                end
+
+            end
+
+            % Windows system messages end with a line break, which would
+            % split the log entry around the closing parenthesis.
+            moveMessage = strtrim(moveMessage);
+
+        end % replaceFile
 
     end % methods
 

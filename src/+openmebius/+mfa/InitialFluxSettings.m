@@ -4,6 +4,13 @@ classdef InitialFluxSettings
 
     properties (SetAccess = private)
         IterationCount (1, 1) double
+        BraceFluxLimits double
+        InstFluxLimits double
+        InstSpecification
+        InstTolerance (1,1) double
+        InstMaxIntegrationSteps (1,1) double
+        InstMaxRefinementLevels (1,1) double
+        InstConstraintTolerance (1,1) double
         MaxTime (1, 1) double
         RestrictFreeEffluxSeeds (1, 1) logical
         FreeEffluxSeedSigmaMultiplier (1, 1) double
@@ -15,6 +22,13 @@ classdef InitialFluxSettings
 
             arguments
                 options.IterationCount (1, 1) double = 30
+                options.BraceFluxLimits double = []
+                options.InstFluxLimits double = []
+                options.InstSpecification = []
+                options.InstTolerance (1,1) double {mustBePositive,mustBeFinite} = 1e-6
+                options.InstMaxIntegrationSteps (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 16384
+                options.InstMaxRefinementLevels (1,1) double {mustBeFinite,mustBeInteger,mustBeGreaterThanOrEqual(options.InstMaxRefinementLevels,2)} = 24
+                options.InstConstraintTolerance (1,1) double {mustBeFinite,mustBeNonnegative} = 1e-8
                 options.MaxTime (1, 1) double = 600
                 options.RestrictFreeEffluxSeeds (1, 1) logical = true
                 options.FreeEffluxSeedSigmaMultiplier ...
@@ -49,6 +63,13 @@ classdef InitialFluxSettings
             end
 
             obj.IterationCount = options.IterationCount;
+            obj.BraceFluxLimits = options.BraceFluxLimits;
+            obj.InstFluxLimits = options.InstFluxLimits;
+            obj.InstSpecification = options.InstSpecification;
+            obj.InstTolerance = options.InstTolerance;
+            obj.InstMaxIntegrationSteps = options.InstMaxIntegrationSteps;
+            obj.InstMaxRefinementLevels = options.InstMaxRefinementLevels;
+            obj.InstConstraintTolerance = options.InstConstraintTolerance;
             obj.MaxTime = options.MaxTime;
             obj.RestrictFreeEffluxSeeds = ...
                 options.RestrictFreeEffluxSeeds;

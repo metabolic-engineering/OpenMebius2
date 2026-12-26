@@ -113,6 +113,15 @@ classdef Hdf5ResultRepository < handle
                         filePath, address + "/MDV");
                     data.(fieldName).exitflag = h5read( ...
                         filePath, address + "/exitflag");
+                    if i == 1
+                        [trace, certificate] = obj.readBraceHistory(filePath, address);
+                        if ~isempty(trace)
+                            data.(fieldName).braceTrace = trace;
+                        end
+                        if ~isempty(certificate)
+                            data.(fieldName).braceCertificate = certificate;
+                        end
+                    end
                     data.(fieldName).time = h5read( ...
                         filePath, address + "/time");
                 end
@@ -270,6 +279,13 @@ classdef Hdf5ResultRepository < handle
             data = struct;
             data.RSS = h5read(filePath, "/RSS");
             data.threshold = h5read(filePath, "/threshold");
+            [trace, certificate] = obj.readBraceHistory(filePath, "/fluxResult/0001");
+            if ~isempty(trace)
+                data.BraceTrace = trace;
+            end
+            if ~isempty(certificate)
+                data.BraceCertificate = certificate;
+            end
             if options.IncludeExitFlags
                 data.ExitFlags = obj.readOptimizationExitFlags(filePath);
             end
@@ -609,6 +625,19 @@ classdef Hdf5ResultRepository < handle
             end
 
         end % readOptionalDataset
+
+        function [trace, certificate] = readBraceHistory(obj, filePath, address)
+            % Results saved before BRACE was named use the prefix beta.
+            certificate = [];
+            for prefix = ["/brace", "/beta"]
+                trace = obj.readOptionalDataset(filePath, address + prefix + "Trace", []);
+                if ~isempty(trace)
+                    certificate = obj.readOptionalDataset( ...
+                        filePath, address + prefix + "Certificate", []);
+                    return
+                end
+            end
+        end
 
         function value = scalarString(~, rawValue, defaultValue)
 

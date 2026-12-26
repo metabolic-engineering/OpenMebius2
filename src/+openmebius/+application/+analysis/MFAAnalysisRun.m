@@ -68,9 +68,9 @@ classdef MFAAnalysisRun < handle
                 composition, ...
                 FailureReporter = ...
                 @(message) handleAnalysisFailure(obj, message));
-            reportAnalysisMessage( ...
-                obj, runtime.DirectoryMessageLevel, ...
-                runtime.DirectoryMessage);
+            obj.MessageReporter(openmebius.core.notification.Message( ...
+                runtime.DirectoryMessage, runtime.DirectoryMessageLevel, ...
+                Code = "analysis.directory", Context = struct(BatchID = ID)));
             obj.AnalysisController = ...
                 composition.Execution.AnalysisControllerFactory.create( ...
                 model, ...
@@ -123,16 +123,10 @@ classdef MFAAnalysisRun < handle
                 return
             end
 
-            % Notify the result of the flux calculation
             obj.ResultReporter( ...
                 obj.AnalysisController.ResultSession.Result);
-
-            tStop = toc(tStart);
-            elapsedTimeText = string(seconds(tStop), "hh:mm:ss");
-            msg = "Flux calculation completed" + ...
-                " (Elapsed time: " + elapsedTimeText + ", " + ...
-                "RSS: " + string(workflowResult.MinimumObjective) + ")";
-            reportAnalysisMessage(obj, "info", msg);
+            elapsed = string(seconds(toc(tStart)), "hh:mm:ss");
+            obj.reportFit(workflowResult.MinimumObjective, elapsed);
 
         end % calculateFluxDistribution
 
@@ -146,6 +140,7 @@ classdef MFAAnalysisRun < handle
                 MessageReporter = @(level, message) reportAnalysisMessage(obj, level, message));
             if ~result.IsError && ~result.IsCanceled
                 obj.ResultReporter(obj.AnalysisController.ResultSession.Result);
+                obj.reportFit(result.MinimumObjective, "inherited");
             end
         end
 
@@ -230,14 +225,23 @@ classdef MFAAnalysisRun < handle
 
             obj.MessageReporter( ...
                 openmebius.core.notification.Message( ...
-                string(message), string(level)));
+                string(message), string(level), Code = "analysis.phase", ...
+                Context = struct(BatchID = obj.AnalysisController.ResultID)));
 
         end % reportAnalysisMessage
 
+        function reportFit(obj, minimumObjective, detail)
+
+            obj.MessageReporter(openmebius.core.notification.Message( ...
+                compose("RSS %.8g", minimumObjective) + " (" + detail + ")", ...
+                "info", Code = "analysis.fit", ...
+                Context = struct(BatchID = obj.AnalysisController.ResultID)));
+
+        end
+
         function notifyMFAIterationProgress(obj, iteration, total)
 
-            msg = "Calculating flux distribution (iteration " + ...
-                string(iteration) + "/" + string(total) + ")";
+            msg = "Fit " + string(iteration) + "/" + string(total);
             reportAnalysisMessage(obj, "info", msg);
             obj.ProgressReporter( ...
                 "optimization", iteration, total);
@@ -247,6 +251,14 @@ classdef MFAAnalysisRun < handle
         function notifyConfidenceIntervalProgress( ...
                 obj, completed, total)
 
+            if completed > 0
+                label = "Monte Carlo";
+                if obj.ConfidenceIntervalProgressPhase == "grid-search"
+                    label = "Grid search";
+                end
+                obj.reportAnalysisMessage("info", ...
+                    label + " " + string(completed) + "/" + string(total));
+            end
             obj.ProgressReporter( ...
                 obj.ConfidenceIntervalProgressPhase, completed, total);
 

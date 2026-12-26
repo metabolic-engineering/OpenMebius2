@@ -15,6 +15,30 @@ classdef ProjectClientTest < matlab.unittest.TestCase
     end
 
     methods (Test)
+        function instationaryBatchChecksExperimentOrder(testCase)
+            root = fullfile(testCase.Root,'tutorial','TCA (INST-MFA)');
+            project = openmebius.api.ProjectClient.create(fullfile(testCase.TemporaryRoot,'project'), ...
+                TemplateDirectory=fullfile(root,'model'),Name="Time course");
+            source = fullfile(root,'experiments');
+            names = ["00 sec";"05 sec"];
+            project.importExperiments(fullfile(source,names+".xlsx"));
+            config = project.defaultBatchConfig();
+            config.algorithm = 'inst-fisher';
+            config.isINSTMFA = true;
+            config.INSTMFA.poolSize = 1;
+            config.INSTMFA.timePoints = [0;5];
+            config.INSTMFA.timePointsExpName = flip(names);
+            testCase.verifyError(@() project.addBatch("invalid",Experiments=names,Config=config), ...
+                'OpenMebius2:API:TimeOrder');
+            config.INSTMFA.timePointsExpName = [];
+            id = project.addBatch("fit",Experiments=names,Config=config);
+            config.algorithm = 'inst-adjoint';
+            project.updateBatch(id,"adjoint",Experiments=names,Config=config);
+            batches = project.getBatches();
+            testCase.verifyEqual(string(batches.config.algorithm),"inst-adjoint");
+            testCase.verifyEqual(string(batches.config.INSTMFA.timePointsExpName(:)),names);
+        end
+
         function createsAndReopensEmptyProject(testCase)
             project = testCase.createProject();
             testCase.verifyTrue(isfile(project.Paths.SettingFile));

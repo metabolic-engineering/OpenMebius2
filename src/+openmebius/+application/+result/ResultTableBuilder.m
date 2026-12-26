@@ -100,10 +100,11 @@ classdef ResultTableBuilder
                 string(sprintf("%04d", data.RSSIdx(1)));
             mdv = data.(fieldName).MDV;
             numberOfLabelings = size(mdv, 2);
-            variableNames = [ ...
-                "Fragment", "M+i", ...
-                repmat(["Measured", "Estimated", "Chi^2"], ...
-                1, numberOfLabelings)];
+            columns = ["Measured";"Estimated";"Chi^2"];
+            if numberOfLabelings>1
+                columns = columns+"_"+string(1:numberOfLabelings);
+            end
+            variableNames = ["Fragment","M+i",reshape(columns,1,[])];
             variableTypes = [ ...
                 "string", "string", ...
                 repmat(["double", "double", "double"], ...
@@ -120,6 +121,9 @@ classdef ResultTableBuilder
             measured = data.MDVExp;
             measuredNames = string(data.MDVExpName);
             fragmentMask = data.MDVFragMask;
+            if isvector(fragmentMask) && numel(fragmentMask)==size(mdv,1)
+                fragmentMask = repmat(fragmentMask(:),1,numberOfLabelings);
+            end
 
             for labelingIndex = 1:numberOfLabelings
                 estimatedColumn = labelingIndex * 3 + 1;

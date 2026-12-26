@@ -47,11 +47,13 @@ classdef ProjectPresenter
 
         end % presentCreateOutcome
 
-        function viewModel = presentDuplicateOutcome(obj, outcome)
+        function viewModel = presentDuplicateOutcome(~, outcome)
 
             if outcome.isSuccess()
-                notifications = obj.successNotifications( ...
-                    outcome.Result.Messages);
+                notifications = openmebius.presentation.notification ...
+                    .Notification.details(outcome.Result.Messages);
+                notifications{end + 1, 1} = openmebius.presentation ...
+                    .notification.Notification.summary("Project duplicated.");
             else
                 message = outcome.ErrorMessage;
 
@@ -91,7 +93,18 @@ classdef ProjectPresenter
 
             if outcome.isSuccess()
                 result = outcome.Result;
-                notifications = obj.successNotifications(result.Messages);
+                notifications = openmebius.presentation.notification ...
+                    .Notification.details(result.Messages);
+                if artifactMode == ""
+                    notifications{end + 1, 1} = openmebius.presentation ...
+                        .notification.Notification.summary("Project saved.");
+                elseif isa(result.Artifacts, "openmebius.application.project.ProjectArtifacts") && ...
+                        ~isempty(result.Artifacts.RecoveredBatchIDs)
+                    count = numel(result.Artifacts.RecoveredBatchIDs);
+                    notifications{end + 1, 1} = openmebius.presentation ...
+                        .notification.Notification.summary( ...
+                        "Batches restored from results: " + string(count));
+                end
                 modelStatus = "";
                 session = result.Session;
                 artifacts = result.Artifacts;
@@ -129,20 +142,6 @@ classdef ProjectPresenter
                 Notifications = notifications);
 
         end % presentOutcome
-
-        function notifications = successNotifications(~, messages)
-
-            messages = string(messages);
-            messages = messages(:);
-            notifications = cell(numel(messages), 1);
-
-            for messageIndex = 1:numel(messages)
-                notifications{messageIndex} = ...
-                    openmebius.presentation.notification ...
-                    .Notification.info(messages(messageIndex));
-            end
-
-        end % successNotifications
 
     end % methods (Access = private)
 
