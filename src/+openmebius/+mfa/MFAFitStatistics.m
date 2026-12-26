@@ -115,6 +115,9 @@ classdef MFAFitStatistics
                 chiSquareThreshold( ...
                 ~, modelDegreesOfFreedom, fragmentLabels, ...
                 fragmentMask, alpha, options)
+            % CHISQUARETHRESHOLD Threshold of the goodness-of-fit test.
+            % Residual degrees of freedom = independent MDV values
+            % + measured rates fitted as free fluxes - fitted fluxes.
 
             arguments
                 ~
@@ -123,6 +126,9 @@ classdef MFAFitStatistics
                 fragmentMask
                 alpha (1, 1) double = 0.05
                 options.ExperimentCount (1, 1) double = NaN
+                % Each free efflux or growth rate adds one RSS residual.
+                options.RateMeasurementCount (1, 1) double ...
+                    {mustBeInteger, mustBeNonnegative} = 0
             end
 
             if ~isfinite(modelDegreesOfFreedom)
@@ -196,7 +202,8 @@ classdef MFAFitStatistics
             end
 
             degreesOfFreedom = ...
-                fragmentDegreesOfFreedom - modelDegreesOfFreedom;
+                fragmentDegreesOfFreedom + ...
+                options.RateMeasurementCount - modelDegreesOfFreedom;
             threshold = chi2inv(1 - alpha, degreesOfFreedom);
 
         end % chiSquareThreshold
@@ -210,8 +217,7 @@ classdef MFAFitStatistics
                 settings (1, 1) openmebius.mfa ...
                     .GridSearchConfidenceIntervalSettings
                 minimumObjective (1, 1) double {mustBeFinite, mustBeNonnegative}
-                residualDegreesOfFreedom (1, 1) double ...
-                    {mustBeInteger, mustBePositive}
+                residualDegreesOfFreedom (1, 1) double {mustBeInteger}
             end
 
             if ~isfinite(minimumObjective) || minimumObjective < 0
@@ -221,7 +227,9 @@ classdef MFAFitStatistics
                     "nonnegative.");
             end
 
-            if ~isfinite(residualDegreesOfFreedom) || ...
+            % The chi-square threshold does not use the residual degrees
+            % of freedom, so only the F threshold requires them.
+            if settings.Threshold == "f-distribution" && ...
                     residualDegreesOfFreedom <= 0
                 error( ...
                     "OpenMebius2:GridSearchCI:InvalidResidualDegreesOfFreedom", ...

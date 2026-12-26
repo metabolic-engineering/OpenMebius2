@@ -17,6 +17,11 @@ classdef MFAInputPreparationResult
         EffluxFreeSession = []
     end
 
+    properties (Dependent, SetAccess = private)
+        % Measured rates fitted as free fluxes: effluxes and growth rate.
+        FreeRateCount (1, 1) double
+    end
+
     methods
 
         function obj = MFAInputPreparationResult(options)
@@ -65,6 +70,12 @@ classdef MFAInputPreparationResult
             obj.EffluxFreeSession = options.EffluxFreeSession;
 
         end % constructor
+
+        function value = get.FreeRateCount(obj)
+
+            value = nnz(obj.EffluxFree) + double(obj.GrowthRateFree);
+
+        end
 
         function restoreModel(obj)
 

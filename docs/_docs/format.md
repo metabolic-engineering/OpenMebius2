@@ -338,8 +338,8 @@ fragment, efflux, and INST-MFA settings remain fixed. For an inherited INST
 batch, `CIConf.grid.instOptions` can override any solver option in the table
 above for Grid search refits. Unspecified fields retain the original values.
 Execution restores the saved fluxes, initial candidates, FVA bounds, iteration
-results, and fit statistics, then runs the selected optional calculations
-without repeating the original optimization.
+results, and RSS values, and recalculates the chi-square threshold. It then runs
+the selected optional calculations without repeating the original optimization.
 Saved reaction definitions, atom transitions, independent-variable flags,
 measurements, fragment selections, and experiment names are compared before
 reuse. Workbook byte hashes remain provenance metadata: Excel can rewrite an
