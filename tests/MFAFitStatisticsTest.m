@@ -119,6 +119,57 @@ classdef MFAFitStatisticsTest < matlab.unittest.TestCase
 
         end
 
+        function countsExperimentSpecificSelection(testCase)
+
+            [~, degreesOfFreedom] = openmebius.mfa.MFAFitStatistics() ...
+                .chiSquareThreshold( ...
+                1, ["A"; "A"; "A"; "B"; "B"], ...
+                logical([1, 0; 1, 0; 1, 0; 1, 1; 1, 1]), 0.05, ...
+                ExperimentCount = 2);
+
+            testCase.verifyEqual(degreesOfFreedom, 3);
+
+        end
+
+        function freedRatesKeepResidualDegreesOfFreedom(testCase)
+
+            % A freed rate adds one fitted flux and one measured value.
+            statistics = openmebius.mfa.MFAFitStatistics();
+            labels = ["A"; "A"; "A"; "B"; "B"];
+            mask = true(5, 1);
+
+            [reference, referenceDegrees] = ...
+                statistics.chiSquareThreshold(1, labels, mask);
+            [threshold, degreesOfFreedom] = ...
+                statistics.chiSquareThreshold( ...
+                3, labels, mask, RateMeasurementCount = 2);
+
+            testCase.verifyEqual(referenceDegrees, 2);
+            testCase.verifyEqual(degreesOfFreedom, referenceDegrees);
+            testCase.verifyEqual(threshold, reference);
+
+        end
+
+        function chiSquareIntervalIgnoresResidualDegreesOfFreedom(testCase)
+
+            statistics = openmebius.mfa.MFAFitStatistics();
+            settings = openmebius.mfa ...
+                .GridSearchConfidenceIntervalSettings( ...
+                Threshold = "chi-sq", Alpha = 0.05);
+            testCase.verifyEqual( ...
+                statistics.gridSearchObjectiveThreshold(settings, 2, 0), ...
+                2 + chi2inv(0.95, 1), AbsTol = 1e-12);
+
+            settings = openmebius.mfa ...
+                .GridSearchConfidenceIntervalSettings( ...
+                Threshold = "f-distribution", Alpha = 0.05);
+            testCase.verifyError( ...
+                @() statistics.gridSearchObjectiveThreshold( ...
+                settings, 2, 0), ...
+                "OpenMebius2:GridSearchCI:InvalidResidualDegreesOfFreedom");
+
+        end
+
         function rejectsMismatchedFragmentMetadata(testCase)
 
             statistics = openmebius.mfa.MFAFitStatistics();

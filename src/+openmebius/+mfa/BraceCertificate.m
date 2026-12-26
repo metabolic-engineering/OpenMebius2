@@ -168,18 +168,20 @@ classdef BraceCertificate
                 end
                 key(idx) = expression+"."+string((1:numel(idx))');
             end
-            [~,~,groups] = unique(key(obj.FragmentMask));
-            y = obj.ExperimentalMDV(obj.FragmentMask,:);
             total = BraceInterval(0);
-            for group = unique(groups)'
-                observations = y(groups==group,:);
-                n = size(observations,1);
-                for i = 1:n-1
-                    a = repmat(observations(i,:),n-i,1);
-                    b = observations(i+1:end,:);
-                    q = openmebius.mfa.BraceCertificate.cost( ...
-                        BraceInterval(a(:)),b(:),obj.MeasurementStandardDeviation);
-                    total = total + q ./ BraceInterval(n);
+            for e = 1:size(obj.ExperimentalMDV,2)
+                mask = obj.FragmentMask(:,e);
+                [~,~,groups] = unique(key(mask));
+                y = obj.ExperimentalMDV(mask,e);
+                for group = unique(groups)'
+                    observations = y(groups==group);
+                    n = numel(observations);
+                    for i = 1:n-1
+                        q = openmebius.mfa.BraceCertificate.cost( ...
+                            BraceInterval(repmat(observations(i),n-i,1)), ...
+                            observations(i+1:end),obj.MeasurementStandardDeviation);
+                        total = total + q ./ BraceInterval(n);
+                    end
                 end
             end
             floorRSS = max(0,total.L);
@@ -288,7 +290,7 @@ classdef BraceCertificate
                 end
                 valid = valid && all(l > -obj.MDVValidityTolerance & ...
                     h < BraceInterval.down(1+obj.MDVValidityTolerance));
-                mask = obj.FragmentMask;
+                mask = obj.FragmentMask(:,e);
                 if any(mask)
                     rss = rss + BraceCertificate.cost(BraceInterval(l(mask)',h(mask)'), ...
                         obj.ExperimentalMDV(mask,e),obj.MeasurementStandardDeviation);

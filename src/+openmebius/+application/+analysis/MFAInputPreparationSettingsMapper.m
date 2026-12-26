@@ -115,6 +115,7 @@ classdef MFAInputPreparationSettingsMapper
                 case "custom"
                     fragments = strings(0, 1);
                     selectedMask = false(0, 1);
+                    experimentNames = strings(0, 1);
 
                     if isfield(config.MS, 'fragmentList')
                         fragments = string(config.MS.fragmentList(:));
@@ -122,14 +123,26 @@ classdef MFAInputPreparationSettingsMapper
 
                     if isfield(config.MS, 'customFragment')
                         selectedMask = ...
-                            logical(config.MS.customFragment(:));
+                            logical(config.MS.customFragment);
+                    end
+
+                    if isfield(config.MS, 'expList')
+                        experimentNames = string(config.MS.expList(:));
+                    end
+
+                    % JSON does not preserve the orientation of vectors.
+                    if isvector(selectedMask) && ~isempty(fragments) && ...
+                            mod(numel(selectedMask), numel(fragments)) == 0
+                        selectedMask = reshape( ...
+                            selectedMask, numel(fragments), []);
                     end
 
                     selection = openmebius.mfa.MSFragmentSelection( ...
                         Mode = openmebius.mfa ...
                         .MSFragmentSelectionMode.CustomSelection, ...
                         Fragments = fragments, ...
-                        SelectedMask = selectedMask);
+                        SelectedMask = selectedMask, ...
+                        ExperimentNames = experimentNames);
                 otherwise
                     error( ...
                         "OpenMebius2:" + ...

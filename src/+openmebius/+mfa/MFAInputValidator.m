@@ -153,7 +153,16 @@ classdef MFAInputValidator
         end % validateEfflux
 
         function result = validateMDV( ...
-                ~, experimentalMDV, fragmentLabels, fragmentMask)
+                ~, experimentalMDV, fragmentLabels, fragmentMask, options)
+
+            arguments
+                ~
+                experimentalMDV
+                fragmentLabels
+                fragmentMask
+                options.InvalidMask logical = false(size(experimentalMDV))
+                options.ExperimentNames (:, 1) string = strings(0, 1)
+            end
 
             if isempty(experimentalMDV)
                 result = ...
@@ -163,10 +172,14 @@ classdef MFAInputValidator
             end
 
             fragmentLabels = string(fragmentLabels(:));
-            fragmentMask = logical(fragmentMask(:));
+            fragmentMask = openmebius.mfa.MFAExperimentalData.expandMask( ...
+                logical(fragmentMask), ...
+                size(experimentalMDV, 1), ...
+                size(experimentalMDV, 2));
 
             if numel(fragmentLabels) ~= size(experimentalMDV, 1) || ...
-                    numel(fragmentMask) ~= size(experimentalMDV, 1)
+                    ~isequal(size(fragmentMask), size(experimentalMDV)) || ...
+                    ~isequal(size(options.InvalidMask), size(experimentalMDV))
                 result = ...
                     openmebius.mfa.MFAInputValidationResult.failure( ...
                     "MDV fragment labels and mask must match the " + ...
@@ -174,19 +187,33 @@ classdef MFAInputValidator
                 return;
             end
 
-            usedMDV = experimentalMDV(fragmentMask, :);
-            usedFragmentLabels = fragmentLabels(fragmentMask);
-            nanRows = any(isnan(usedMDV), 2);
+            missing = fragmentMask & isnan(experimentalMDV);
+            invalid = fragmentMask & options.InvalidMask & ~missing;
+            messages = strings(0, 1);
 
-            if any(nanRows)
-                invalidLabels = usedFragmentLabels(nanRows);
-                invalidLabels = invalidLabels(invalidLabels ~= "");
-                invalidLabels = unique(invalidLabels);
-                result = ...
-                    openmebius.mfa.MFAInputValidationResult.failure( ...
+            if any(missing, "all")
+                messages(end + 1) = ...
                     "MDV experimental data contains NaN values in " + ...
                     "the following fragments: " + ...
-                    strjoin(invalidLabels, ", ") + ".");
+                    openmebius.mfa.MFAInputValidator.describeFragments( ...
+                    missing, fragmentLabels, options.ExperimentNames) + ".";
+            end
+
+            if any(invalid, "all")
+                messages(end + 1) = ...
+                    "The MDV quality check failed for the following " + ...
+                    "selected fragments: " + ...
+                    openmebius.mfa.MFAInputValidator.describeFragments( ...
+                    invalid, fragmentLabels, options.ExperimentNames) + ...
+                    ". The MDV total is not one or a value is below the " + ...
+                    "MDV tolerance. Correct the MS data or deselect " + ...
+                    "these fragments.";
+            end
+
+            if ~isempty(messages)
+                result = ...
+                    openmebius.mfa.MFAInputValidationResult.failure( ...
+                    strjoin(messages, " "));
                 return;
             end
 
@@ -197,6 +224,27 @@ classdef MFAInputValidator
     end % methods
 
     methods (Static, Access = private)
+
+        function text = describeFragments(mask, labels, experimentNames)
+            % List affected fragments with their experiments if known.
+
+            selectedLabels = labels(any(mask, 2));
+            names = unique(selectedLabels(selectedLabels ~= ""));
+            text = names;
+
+            if numel(experimentNames) == size(mask, 2)
+
+                for index = 1:numel(names)
+                    affected = any(mask(labels == names(index), :), 1);
+                    text(index) = names(index) + " (" + ...
+                        strjoin(experimentNames(affected), ", ") + ")";
+                end
+
+            end
+
+            text = strjoin(text, ", ");
+
+        end % describeFragments
 
         function [standardDeviations, freeMask, errorMessage] = ...
                 alignPerturbationConfiguration( ...

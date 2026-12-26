@@ -321,9 +321,24 @@ classdef BatchSession < handle
                     continue
                 end
 
-                selections(i).ExperimentNames = string(config.MS.expList(:)).';
-                selections(i).FragmentNames = string(config.MS.fragmentList(:));
-                selections(i).Selection = logical(config.MS.customFragment);
+                fragmentNames = string(config.MS.fragmentList(:));
+                storedSelection = reshape( ...
+                    logical(config.MS.customFragment), ...
+                    numel(fragmentNames), []);
+                % Show the current experiments. Those added after the
+                % selection was saved start from the model selection.
+                selection = repmat( ...
+                    ismember(fragmentNames, ...
+                    defaultFragmentNames(expDefaultMask)), ...
+                    1, numel(expListFromBatch));
+                [isStored, column] = ismember( ...
+                    expListFromBatch, string(config.MS.expList(:)));
+                selection(:, isStored) = ...
+                    storedSelection(:, column(isStored));
+
+                selections(i).ExperimentNames = expListFromBatch;
+                selections(i).FragmentNames = fragmentNames;
+                selections(i).Selection = selection;
             end
 
         end % getBatchMSFragmentSelections

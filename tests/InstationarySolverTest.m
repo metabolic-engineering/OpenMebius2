@@ -114,6 +114,21 @@ classdef InstationarySolverTest < matlab.unittest.TestCase
             end
         end
 
+        function solversSkipFragmentsPerTimePoint(tc)
+            obj = tc.objective([0;0.2;1;2]);
+            mask = logical([1 1 0 1;0 0 0 0;1 0 1 1]);
+            y = obj.ExperimentalMDV;
+            y(~mask) = NaN;
+            obj = openmebius.mfa.InstationaryObjective(Problem=obj.Problem, ...
+                RightHandSide=obj.RightHandSide,Model=obj.Model,SubstrateEMU=obj.SubstrateEMU, ...
+                Input=obj.Input,FragmentMask=mask,ExperimentalMDV=y,EffluxPenalty=obj.EffluxPenalty);
+            for name = ["inst-fisher","inst-adjoint","inst-collocation"]
+                fit = tc.runFit(obj,openmebius.mfa.SteadyStateOptions(Algorithm=name,MaxIterations=50));
+                tc.verifyEqual(fit.ExitFlag,1);
+                tc.verifyEqual(fit.Flux,[0.32;0.68],AbsTol=1e-6);
+            end
+        end
+
         function singleIntervalZeroTurnoverAndEqualities(tc)
             obj = tc.objective([0;2]);
             engine = openmebius.mfa.InstationaryEMU(obj);

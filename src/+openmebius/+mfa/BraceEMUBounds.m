@@ -31,8 +31,7 @@ classdef BraceEMUBounds
                 far = abs(penalty.residuals(flux)) + er ./ penalty.StandardDeviations;
                 rssCeiling = sum(far.^2) + obj.ReplicateRSS;
             end
-            mask = obj.Objective.FragmentMask;
-            if any(mask)
+            if any(obj.Objective.FragmentMask, "all")
                 net = obj.Network;
                 calc = openmebius.mfa.EMUMDVCalculator();
                 [a, b] = calc.substituteAnBn(net, flux);
@@ -43,11 +42,12 @@ classdef BraceEMUBounds
                     if nargout > 1
                         states{e} = struct("Center", x, "Radius", dx); %#ok<AGROW>
                     end
-                    dist = max(0, abs(m(mask) - obj.Targets(:, e)) ...
+                    mask = obj.Objective.FragmentMask(:, e);
+                    dist = max(0, abs(m(mask) - obj.Targets(mask, e)) ...
                         - r(mask)) / obj.Objective.MeasurementStandardDeviation;
                     lower = lower + sum(dist .^ 2);
                     if nargout > 2
-                        far = (abs(m(mask)-obj.Targets(:, e)) + r(mask)) / ...
+                        far = (abs(m(mask)-obj.Targets(mask, e)) + r(mask)) / ...
                             obj.Objective.MeasurementStandardDeviation;
                         rssCeiling = rssCeiling + sum(far.^2);
                     end
@@ -101,18 +101,20 @@ classdef BraceEMUBounds
                 key = string(mat2str(rows(:, [1:3, 5])));
                 keys(start:start + count) = key + "/" + string((0:count)');
             end
-            mask = obj.Objective.FragmentMask;
-            targets = obj.Objective.ExperimentalMDV(mask, :);
-            [~, ~, groups] = unique(keys(mask));
+            targets = obj.Objective.ExperimentalMDV;
             fixedRSS = 0;
-            for g = unique(groups)'
-                selected = groups == g;
-                if nnz(selected) > 1
-                    observations = targets(selected, :);
-                    avg = mean(observations, 1);
-                    fixedRSS = fixedRSS + sum(((observations - avg) / ...
-                        obj.Objective.MeasurementStandardDeviation) .^ 2, "all");
-                    targets(selected, :) = repmat(avg, nnz(selected), 1);
+            for e = 1:size(targets, 2)
+                rows = find(obj.Objective.FragmentMask(:, e));
+                [~, ~, groups] = unique(keys(rows));
+                for g = unique(groups)'
+                    selected = rows(groups == g);
+                    if numel(selected) > 1
+                        observations = targets(selected, e);
+                        avg = mean(observations);
+                        fixedRSS = fixedRSS + sum(((observations - avg) / ...
+                            obj.Objective.MeasurementStandardDeviation) .^ 2);
+                        targets(selected, e) = avg;
+                    end
                 end
             end
         end

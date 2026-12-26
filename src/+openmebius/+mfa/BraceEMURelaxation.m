@@ -73,7 +73,6 @@ classdef BraceEMURelaxation
             measured = [];
             observed = [];
             weights = [];
-            mask = objective.FragmentMask;
             structure = cell(height(net.TableEMUSizeInfo), 1);
             for k = 1:numel(structure)
                 if net.TableEMUSizeInfo.An(k) > 0
@@ -144,6 +143,7 @@ classdef BraceEMURelaxation
                 end
                 % Exactly the validity guard used when accepting an incumbent.
                 restrictPredictions(mdv, objective.MDVValidityTolerance);
+                mask = objective.FragmentMask(:, experiment);
                 measured = [measured; mdv(mask)]; %#ok<AGROW>
                 observed = [observed; objective.ExperimentalMDV(mask, experiment)]; %#ok<AGROW>
                 weights = [weights; repmat(1 / objective.MeasurementStandardDeviation^2, ...

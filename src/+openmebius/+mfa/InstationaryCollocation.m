@@ -42,8 +42,8 @@ classdef InstationaryCollocation
                 value = r'*r;
                 if nargout>1
                     w = zeros(size(pred));
-                    nr = nnz(mask)*numel(samples);
-                    w(mask,:) = 2*reshape(r(1:nr),nnz(mask),numel(samples))/sigma;
+                    nr = nnz(mask);
+                    w(mask) = 2*r(1:nr)/sigma;
                     d = zeros(size(X));
                     d(:,samples) = engine.Fragment.transposeAction(v,w);
                     g = [2*efflux'*r(nr+1:end);reshape(d(:,2:end),[],1)];

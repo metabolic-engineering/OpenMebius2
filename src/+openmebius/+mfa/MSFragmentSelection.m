@@ -5,7 +5,9 @@ classdef MSFragmentSelection
     properties (SetAccess = private)
         Mode (1, 1) openmebius.mfa.MSFragmentSelectionMode
         Fragments (:, 1) string
-        SelectedMask (:, 1) logical
+        % One column per experiment, or one column shared by all of them.
+        SelectedMask (:, :) logical
+        ExperimentNames (:, 1) string
     end
 
     methods
@@ -17,12 +19,14 @@ classdef MSFragmentSelection
                     .MSFragmentSelectionMode = openmebius.mfa ...
                     .MSFragmentSelectionMode.ModelSelection
                 options.Fragments (:, 1) string = strings(0, 1)
-                options.SelectedMask (:, 1) logical = false(0, 1)
+                options.SelectedMask (:, :) logical = false(0, 1)
+                options.ExperimentNames (:, 1) string = strings(0, 1)
             end
 
             obj.Mode = options.Mode;
             obj.Fragments = options.Fragments;
             obj.SelectedMask = options.SelectedMask;
+            obj.ExperimentNames = options.ExperimentNames;
 
         end
 

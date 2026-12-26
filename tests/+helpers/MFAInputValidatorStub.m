@@ -9,6 +9,7 @@ classdef MFAInputValidatorStub < handle
         EffluxCallCount (1, 1) double = 0
         MDVCallCount (1, 1) double = 0
         LastEffluxSettings = []
+        LastMDVArguments = {}
     end
 
     methods
@@ -28,9 +29,10 @@ classdef MFAInputValidatorStub < handle
 
         end
 
-        function result = validateMDV(obj, ~, ~, ~)
+        function result = validateMDV(obj, varargin)
 
             obj.MDVCallCount = obj.MDVCallCount + 1;
+            obj.LastMDVArguments = varargin;
             result = obj.MDVResult;
 
         end

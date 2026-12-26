@@ -221,6 +221,17 @@ The current Batch schema is version 2:
 `contentHash` is not shown in the GUI and represents semantic analysis inputs;
 it excludes random state and transient runtime fields.
 
+`MS.fragment` is `all` for the model selection (`Used` in the MS sheet) or
+`custom` for a batch-specific selection. For `custom`, `MS.customFragment` has
+one row per entry of `MS.fragmentList` and one column per entry of `MS.expList`,
+so parallel labeling experiments and time points can use different fragments.
+Columns are matched to the batch experiments by name; a run stops if an
+experiment has no column. A run also stops, naming the fragments and
+experiments, if a selected biomass-corrected MDV is missing or failed the
+quality check (its total is not one, or a value is below the MDV tolerance).
+In the result file `/MDVFragMask` has one column if all experiments share the
+selection, otherwise one column per experiment.
+
 `optimizationExecutionMode` selects `serial` or `parallel` execution of nonlinear
 optimization starts. Missing values default to `parallel`, preserving existing
 projects. The public MATLAB API supplies `serial` in its default configuration.
@@ -338,8 +349,8 @@ fragment, efflux, and INST-MFA settings remain fixed. For an inherited INST
 batch, `CIConf.grid.instOptions` can override any solver option in the table
 above for Grid search refits. Unspecified fields retain the original values.
 Execution restores the saved fluxes, initial candidates, FVA bounds, iteration
-results, and fit statistics, then runs the selected optional calculations
-without repeating the original optimization.
+results, and RSS values, and recalculates the chi-square threshold. It then runs
+the selected optional calculations without repeating the original optimization.
 Saved reaction definitions, atom transitions, independent-variable flags,
 measurements, fragment selections, and experiment names are compared before
 reuse. Workbook byte hashes remain provenance metadata: Excel can rewrite an

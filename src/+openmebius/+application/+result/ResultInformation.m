@@ -20,6 +20,10 @@ classdef ResultInformation
         ChiSquareThreshold (1, 1) double
     end
 
+    properties (Dependent, SetAccess = private)
+        ResidualDegreesOfFreedom (1, 1) double
+    end
+
     methods
 
         function obj = ResultInformation(options)
@@ -51,6 +55,18 @@ classdef ResultInformation
             end
 
         end % constructor
+
+        function value = get.ResidualDegreesOfFreedom(obj)
+
+            value = sum([obj.MDVDegreesOfFreedom, ...
+                obj.EffluxDegreesOfFreedom], "omitnan") - ...
+                obj.ModelDegreesOfFreedom;
+
+            if isnan(obj.MDVDegreesOfFreedom)
+                value = NaN;
+            end
+
+        end
 
     end % methods
 
