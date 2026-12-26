@@ -7,6 +7,8 @@ classdef MFAExperimentalData
         FragmentLabels (:, 1) string
         % One column when shared by all experiments, else one per experiment.
         FragmentMask (:, :) logical
+        % Values belonging to fragments that failed the MDV quality check.
+        InvalidMask (:, :) logical
         ExperimentNames (:, 1) string
         FragmentCount (1, 1) double
         ExperimentCount (1, 1) double
@@ -20,10 +22,15 @@ classdef MFAExperimentalData
                 options.ExperimentalMDV (:, :) double
                 options.FragmentLabels
                 options.FragmentMask
+                options.InvalidMask (:, :) logical
                 options.ExperimentNames (:, 1) string = strings(0, 1)
             end
 
             fragmentLabels = string(options.FragmentLabels(:));
+            if ~isfield(options, "InvalidMask")
+                options.InvalidMask = false(size(options.ExperimentalMDV));
+            end
+
             [fragmentCount, experimentCount] = ...
                 size(options.ExperimentalMDV);
             fragmentMask = openmebius.mfa.MFAExperimentalData ...
@@ -34,6 +41,8 @@ classdef MFAExperimentalData
 
             if numel(fragmentLabels) ~= fragmentCount || ...
                     ~isequal(size(fragmentMask), ...
+                    size(options.ExperimentalMDV)) || ...
+                    ~isequal(size(options.InvalidMask), ...
                     size(options.ExperimentalMDV))
                 error( ...
                     "OpenMebius2:MFAExperimentalData:" + ...
@@ -52,6 +61,7 @@ classdef MFAExperimentalData
             obj.FragmentMask = fragmentMask;
             obj.FragmentCount = fragmentCount;
             obj.ExperimentCount = experimentCount;
+            obj.InvalidMask = options.InvalidMask;
             obj.ExperimentNames = options.ExperimentNames;
 
         end % constructor

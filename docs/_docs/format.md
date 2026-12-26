@@ -227,7 +227,8 @@ one row per entry of `MS.fragmentList` and one column per entry of `MS.expList`,
 so parallel labeling experiments and time points can use different fragments.
 Columns are matched to the batch experiments by name; a run stops if an
 experiment has no column. A run also stops, naming the fragments and
-experiments, if a selected biomass-corrected MDV is missing.
+experiments, if a selected biomass-corrected MDV is missing or failed the
+quality check (its total is not one, or a value is below the MDV tolerance).
 In the result file `/MDVFragMask` has one column if all experiments share the
 selection, otherwise one column per experiment.
 

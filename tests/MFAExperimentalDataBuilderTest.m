@@ -110,6 +110,20 @@ classdef MFAExperimentalDataBuilderTest < matlab.unittest.TestCase
 
         end
 
+        function marksFragmentsThatFailedQualityCheck(testCase)
+
+            experiments = MFAExperimentalDataBuilderTest.experiments();
+            experiments.MDVErrors{1} = [false, true];
+
+            result = openmebius.mfa.MFAExperimentalDataBuilder().build( ...
+                helpers.MFAExperimentalDataModelStub(), experiments, ...
+                ["E1"; "E2"], openmebius.mfa.MSFragmentSelection());
+
+            testCase.verifyEqual(result.InvalidMask, logical( ...
+                [0, 0; 0, 0; 0, 0; 1, 0; 1, 0]));
+
+        end
+
         function arrangesLinearizedMDVByExperiment(testCase)
 
             data = openmebius.mfa.MFAExperimentalData( ...
