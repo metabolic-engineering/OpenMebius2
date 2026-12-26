@@ -296,6 +296,7 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             solver = service.LastInput.Settings.SolverOptions;
             testCase.verifyEqual(solver.Algorithm,"beta");
             testCase.verifyEqual(solver.BetaVerificationNodes,0);
+            testCase.verifyEmpty(solver.BetaFluxLimits);
             testCase.verifyEqual(service.LastCancellationRequested,cancel);
             testCase.verifyTrue(any(observer.Messages == ...
                 "Beta refits each grid point with one bounded search."));

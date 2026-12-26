@@ -18,6 +18,7 @@ classdef SteadyStateOptions
         BetaAbsoluteGap (1, 1) double
         BetaRelativeGap (1, 1) double
         BetaLocalStarts (1, 1) double
+        BetaFluxLimits double  % [fluxLB fluxUB] to check after the base fit
         MaxFunctionEvaluations (1, 1) double
         MaxIterations (1, 1) double
         FunctionTolerance (1, 1) double
@@ -60,6 +61,7 @@ classdef SteadyStateOptions
                 options.BetaAbsoluteGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-6
                 options.BetaRelativeGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-4
                 options.BetaLocalStarts (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 8
+                options.BetaFluxLimits double {mustBeFinite} = []
                 options.MaxFunctionEvaluations (1, 1) double ...
                     {mustBeInteger, mustBePositive} = 1000000
                 options.MaxIterations (1, 1) double ...
@@ -107,6 +109,7 @@ classdef SteadyStateOptions
             obj.BetaAbsoluteGap = options.BetaAbsoluteGap;
             obj.BetaRelativeGap = options.BetaRelativeGap;
             obj.BetaLocalStarts = options.BetaLocalStarts;
+            obj.BetaFluxLimits = options.BetaFluxLimits;
             obj.MaxFunctionEvaluations = options.MaxFunctionEvaluations;
             obj.MaxIterations = options.MaxIterations;
             obj.FunctionTolerance = options.FunctionTolerance;
@@ -132,10 +135,12 @@ classdef SteadyStateOptions
         end % constructor
 
         function obj = withoutBetaVerification(obj)
-            % The independent certificate applies to the base fit. Refits
-            % for confidence intervals keep the numerical search alone.
+            % The independent certificate and the check of the flux bounds
+            % apply to the base fit. Refits for confidence intervals keep
+            % the numerical search alone.
 
             obj.BetaVerificationNodes = 0;
+            obj.BetaFluxLimits = [];
 
         end % withoutBetaVerification
 

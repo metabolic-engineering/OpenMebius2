@@ -559,6 +559,99 @@ classdef MFABetaSolverTest < matlab.unittest.TestCase
             testCase.verifyFalse(all(d.A * [2; -1] <= d.B));
         end
 
+        function reachedFluxBoundsAreReportedForTheBaseFit(testCase)
+            % The RSS is 100*d^2 + 80*d + 32 for a labeling difference
+            % d = 1/(1+2e), so the fit uses the largest exchange rate e.
+            obj = testCase.exchangeObjective([0.5 0.9], [-10 10]);
+            d = 1/21;
+            settings = openmebius.mfa.SteadyStateOptions(Algorithm = "beta", ...
+                BetaFluxLimits = [-10 10]);
+            log = strings(0, 2);
+            fit = testCase.fit(obj, settings, MessageReporter = @record);
+            testCase.assertEqual(fit.Flux, [10; 10], AbsTol = 1e-5);
+            testCase.verifyEqual(fit.ObjectiveValue, 100*d^2 + 80*d + 32, RelTol = 1e-5);
+            testCase.verifyEqual(fit.Output.fluxLimits.reactions, "r1");
+            % The slope along e is -2*d^2*(200*d + 80). The bound is 10.
+            testCase.verifyEqual(fit.Output.fluxLimits.effect, ...
+                20*d^2*(200*d + 80), RelTol = 1e-5);
+            testCase.verifyEqual(log(log(:, 1) == "warning", 2), ...
+                "Beta reached the FVA flux bounds [-10, 10] at r1. " + ...
+                "Wider bounds may lower the RSS by up to about 4.06. " + ...
+                "Widen both bounds and refit.");
+
+            % Refits for confidence intervals and canceled fits stay silent.
+            log = strings(0, 2);
+            refit = testCase.fit(obj, settings.withoutBetaVerification(), ...
+                MessageReporter = @record);
+            testCase.verifyEqual(refit.Flux, fit.Flux);
+            testCase.verifyFalse(isfield(refit.Output, "fluxLimits"));
+            canceled = testCase.fit(obj, settings, MessageReporter = @record, ...
+                CancellationRequested = @() true);
+            testCase.verifyFalse(isfield(canceled.Output, "fluxLimits"));
+            testCase.verifyFalse(any(contains(log(:, 2), "FVA flux bounds")));
+
+            function record(level, message)
+                log(end + 1, :) = [level, message];
+            end
+        end
+
+        function fitInsideTheFluxBoundsIsNotReported(testCase)
+            % The pools differ by 0.2 at an exchange rate of 2.
+            obj = testCase.exchangeObjective([0.6 0.4], [-10 10]);
+            settings = openmebius.mfa.SteadyStateOptions(Algorithm = "beta", ...
+                BetaFluxLimits = [-10 10]);
+            log = strings(0, 1);
+            fit = testCase.fit(obj, settings, MessageReporter = @record);
+            testCase.assertEqual(fit.Flux, [2; 2], AbsTol = 0.1);
+            testCase.verifyEmpty(fit.Output.fluxLimits.reactions);
+            testCase.verifyFalse(any(contains(log, "FVA flux bounds")));
+
+            function record(~, message)
+                log(end + 1) = message;
+            end
+        end
+
+        function fluxBoundReportSeparatesHarmlessContacts(testCase)
+            check = @openmebius.mfa.BetaFluxLimits.report;
+            obj = testCase.exchangeObjective([0.5 0.5], [-10 10]);
+            level = "";
+            text = "";
+            reached = check(obj, [1; 1], [10; 10], [-10 10], 0.44, @record);
+            testCase.verifyEqual(reached.reactions, "r1");
+            testCase.verifyEqual(level, "info");
+            testCase.verifyEqual(text, "Beta reached the FVA flux bounds [-10, 10] at r1. " + ...
+                "The effect on the RSS is below the gap tolerance.");
+            % A zero lower bound excludes a reverse rate the data ask for.
+            % The slope is -400, but the RSS of 100 limits the decrease.
+            check(obj, [1; 1], [0; 0], [0 10], 0.01, @record);
+            testCase.verifyEqual(level, "warning");
+            testCase.verifySubstring(text, "[0, 10] at r1. " + ...
+                "Wider bounds may lower the RSS by up to about 100. ");
+            % It has no effect once labeling argues against any exchange.
+            reached = check(testCase.exchangeObjective([1 0], [-10 10]), ...
+                [1; 1], [0; 0], [0 10], 0.01, @fail);
+            testCase.verifyEmpty(reached.reactions);
+            % A bound on a net rate always counts. Its effect is unknown.
+            obj = testCase.effluxObjective();
+            reached = check(obj, eye(2), [0.35; 1], [-1 1], 0.01, @record);
+            testCase.verifyEqual(reached, struct("reactions", "flux 2", "effect", NaN));
+            testCase.verifyEqual(level, "warning");
+            testCase.verifyEqual(text, "Beta reached the FVA flux bounds [-1, 1] at flux 2. " + ...
+                "Widen both bounds and refit.");
+            % It does not matter for a rate fixed by the measurements.
+            reached = check(obj, [1; 0], [0.35; 1], [-1 1], 0.01, @fail);
+            testCase.verifyEmpty(reached.reactions);
+
+            function record(newLevel, newText)
+                level = newLevel;
+                text = newText;
+            end
+
+            function fail(~, message)
+                testCase.verifyFail(message);
+            end
+        end
+
         function directionalConversionSupportsIrreversibleModels(testCase)
             p = testCase.problem([1; 1]);
             q = openmebius.mfa.BetaFluxDomain.directionalProblem(p, zeros(0, 2), [-8 10]);
@@ -590,6 +683,20 @@ classdef MFABetaSolverTest < matlab.unittest.TestCase
                 SubstrateEMUs = {eye(2), fliplr(eye(2))}, ...
                 ExperimentalMDV = measurements, FragmentMask = isfinite(measurements(:, 1)), ...
                 EffluxPenalty = openmebius.mfa.EffluxPenalty(Profile = profile), ...
+                MeasurementStandardDeviation = 0.1);
+        end
+
+        function obj = exchangeObjective(fraction, limits)
+            % Data give the unlabeled fractions of pools X and Y. The net
+            % rate of r1 is fixed at zero.
+            p = openmebius.mfa.MFAProblem(Stoichiometry = [1 -1; 0 1], ...
+                RightHandSide = [0; 1], LowerBounds = [0; 0], UpperBounds = [0; 0], ...
+                IndependentMask = [false; true], BoundaryReactionMask = [false; true]);
+            p = openmebius.mfa.BetaFluxDomain.directionalProblem(p, [1 2], limits);
+            obj = openmebius.mfa.SteadyStateObjective(Problem = p, ...
+                RightHandSide = p.RightHandSide, Model = helpers.ExchangeNetworkModel(), ...
+                SubstrateEMUs = {eye(2)}, FragmentMask = true(4, 1), ...
+                ExperimentalMDV = reshape([fraction; 1-fraction], [], 1), ...
                 MeasurementStandardDeviation = 0.1);
         end
 
