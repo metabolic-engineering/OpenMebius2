@@ -50,12 +50,12 @@ classdef MFAIterationRunner
                 end
                 result = openmebius.mfa.InstationarySolver.solve(objective,solverOptions,options);
                 return
-            elseif solverOptions.Algorithm == "beta"
+            elseif solverOptions.Algorithm == "brace"
                 if ~isa(objective, 'openmebius.mfa.SteadyStateObjective')
-                    error("OpenMebius2:Beta:UnsupportedMode", ...
-                        "Beta requires a steady-state EMU objective.");
+                    error("OpenMebius2:BRACE:UnsupportedMode", ...
+                        "BRACE requires a steady-state EMU objective.");
                 end
-                solverResult = openmebius.mfa.BetaSolver.solve( ...
+                solverResult = openmebius.mfa.BraceSolver.solve( ...
                     objective, solverOptions, options);
             else
                 solverResult = obj.Solver.solve( ...

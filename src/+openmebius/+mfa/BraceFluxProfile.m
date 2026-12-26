@@ -1,4 +1,4 @@
-classdef BetaFluxProfile
+classdef BraceFluxProfile
     % Profile likelihood for linear flux contrasts with free effluxes.
     % enclose supplies numerical outer limits. interval refits each target.
     methods (Static)
@@ -17,13 +17,13 @@ classdef BetaFluxProfile
                 options.Tolerance (1,1) double {mustBeFinite,mustBePositive} = 1e-5
                 options.MaxSteps (1,1) double {mustBeInteger,mustBePositive,mustBeFinite} = 32
                 options.Settings (1,1) openmebius.mfa.SteadyStateOptions = ...
-                    openmebius.mfa.SteadyStateOptions(Algorithm="beta")
+                    openmebius.mfa.SteadyStateOptions(Algorithm="brace")
                 options.LinearEqualityMatrix double {mustBeFinite} = []
                 options.LinearEqualityRightHandSide (:,1) double {mustBeFinite} = []
                 options.CancellationRequested (1,1) function_handle = @() false
                 options.ProgressReporter (1,1) function_handle = @(~,~) []
             end
-            import openmebius.mfa.BetaFluxProfile
+            import openmebius.mfa.BraceFluxProfile
             if ~isfield(options,"DeltaRSS")
                 options.DeltaRSS = 2*erfcinv(options.Alpha)^2;
             end
@@ -31,7 +31,7 @@ classdef BetaFluxProfile
             base = objective.RightHandSide;
             S = p.Stoichiometry;
             if numel(reference)~=size(S,2) || size(C,2)~=numel(reference) || isempty(C)
-                error("OpenMebius2:Beta:ProfileDimensions","Expected one column per directional flux.");
+                error("OpenMebius2:BRACE:ProfileDimensions","Expected one column per directional flux.");
             end
             free = p.IndependentMask;
             seed = p.extractIndependentValues(S*reference);
@@ -44,7 +44,7 @@ classdef BetaFluxProfile
             eq = options.LinearEqualityMatrix;
             rhs = options.LinearEqualityRightHandSide;
             stop = options.CancellationRequested;
-            [ranges,info] = BetaFluxProfile.enclose(objective,reference,options.DeltaRSS,C, ...
+            [ranges,info] = BraceFluxProfile.enclose(objective,reference,options.DeltaRSS,C, ...
                 LinearEqualityMatrix=eq,LinearEqualityRightHandSide=rhs,CancellationRequested=stop);
             cutoff = info.rssCutoff;
             best = objective.evaluateFlux(reference);
@@ -140,13 +140,13 @@ classdef BetaFluxProfile
                     "CancellationRequested",stop,"ProfileThreshold",threshold);
                 result = [];
                 try
-                    result = openmebius.mfa.BetaSolver.solve(obj,options.Settings,arg);
+                    result = openmebius.mfa.BraceSolver.solve(obj,options.Settings,arg);
                     if result.ObjectiveValue < best - max(1e-8,options.Settings.FunctionTolerance)
                         info.referenceImproved = true;
                     end
                 catch exception
                     if ~ismember(string(exception.identifier), ...
-                            ["OpenMebius2:Beta:Infeasible","OpenMebius2:Beta:NoRegularFit"])
+                            ["OpenMebius2:BRACE:Infeasible","OpenMebius2:BRACE:NoRegularFit"])
                         rethrow(exception)
                     end
                     % Projection failure alone cannot exclude a tail.
@@ -166,47 +166,47 @@ classdef BetaFluxProfile
                 options.CancellationRequested (1,1) function_handle = @() false
             end
             problem = objective.Problem;
-            domain = openmebius.mfa.BetaFluxDomain(problem, objective.RightHandSide, ...
+            domain = openmebius.mfa.BraceFluxDomain(problem, objective.RightHandSide, ...
                 1e-8, options.LinearEqualityMatrix, options.LinearEqualityRightHandSide);
             if numel(reference) ~= numel(domain.Offset) || isempty(C) || size(C,2) ~= numel(reference)
-                error("OpenMebius2:Beta:ProfileDimensions", ...
+                error("OpenMebius2:BRACE:ProfileDimensions", ...
                     "Supply one column per directional flux and one row per requested rate.");
             end
-            bounds = openmebius.mfa.BetaEMUBounds(objective);
+            bounds = openmebius.mfa.BraceEMUBounds(objective);
             rhs = problem.Stoichiometry * reference;
             z = domain.Basis' * (problem.extractIndependentValues(rhs) - domain.Origin);
             if norm(domain.Offset + domain.Map*z - reference, inf) > domain.Tolerance || ...
                     any(domain.A*z > domain.B + domain.Tolerance) || ~bounds.regular(reference)
-                error("OpenMebius2:Beta:InvalidReference", "Supply a regular feasible fit.");
+                error("OpenMebius2:BRACE:InvalidReference", "Supply a regular feasible fit.");
             end
             [residual, mdv] = objective.residuals(reference);
             cutoff = sum(residual.^2) + deltaRSS;
             if ~isfinite(cutoff) || any(~isfinite(mdv) | mdv <= -objective.MDVValidityTolerance | ...
                     mdv >= 1 + objective.MDVValidityTolerance, 'all')
-                error("OpenMebius2:Beta:InvalidReference", "Invalid reference prediction.");
+                error("OpenMebius2:BRACE:InvalidReference", "Invalid reference prediction.");
             end
-            m = openmebius.mfa.BetaEMURelaxation(objective, domain, C);
+            m = openmebius.mfa.BraceEMURelaxation(objective, domain, C);
             [f, radius] = domain.fluxBox(domain.Lower, domain.Upper);
             [~, states] = bounds.lowerBound(f, radius);
             [lo, hi] = m.initialBox(cutoff, states);
             [lo, hi, possible] = m.propagate(lo, hi, 10);
             if ~possible
-                error("OpenMebius2:Beta:InconsistentBounds", "The reference was excluded by propagation.");
+                error("OpenMebius2:BRACE:InconsistentBounds", "The reference was excluded by propagation.");
             end
             ids = m.ProfileIndices;
-            convex = openmebius.mfa.BetaConvexBounds(m, lo, hi);
+            convex = openmebius.mfa.BraceConvexBounds(m, lo, hi);
             [~, point] = convex.lowerBound();
             [lo, hi, solved] = convex.tighten(lo, hi, cutoff, point, ...
                 options.Passes, options.CancellationRequested, ids);
             value = C*reference;
             if any(lo(ids) > value + domain.Tolerance | hi(ids) < value - domain.Tolerance)
-                error("OpenMebius2:Beta:InconsistentBounds", "Profile bounds exclude the reference.");
+                error("OpenMebius2:BRACE:InconsistentBounds", "Profile bounds exclude the reference.");
             end
             ranges = table(min(value, lo(ids)), value, max(value, hi(ids)), ...
                 VariableNames = ["OuterLower", "Reference", "OuterUpper"]);
             % Rank is local to the reference. No direction is discarded
             % by this diagnostic when computing the outer intervals.
-            s = openmebius.mfa.BetaEMUSensitivity(objective, domain.Map);
+            s = openmebius.mfa.BraceEMUSensitivity(objective, domain.Map);
             J = s.evaluate(objective, reference);
             info = struct("rssCutoff", cutoff, "auxiliaryLPs", solved, ...
                 "singularValues", svd(J), "localNullity", size(J,2)-rank(J));

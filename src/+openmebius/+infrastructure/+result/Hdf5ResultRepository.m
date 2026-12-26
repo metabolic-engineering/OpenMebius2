@@ -114,13 +114,12 @@ classdef Hdf5ResultRepository < handle
                     data.(fieldName).exitflag = h5read( ...
                         filePath, address + "/exitflag");
                     if i == 1
-                        trace = obj.readOptionalDataset(filePath, address + "/betaTrace", []);
+                        [trace, certificate] = obj.readBraceHistory(filePath, address);
                         if ~isempty(trace)
-                            data.(fieldName).betaTrace = trace;
+                            data.(fieldName).braceTrace = trace;
                         end
-                        certificate = obj.readOptionalDataset(filePath,address + "/betaCertificate",[]);
                         if ~isempty(certificate)
-                            data.(fieldName).betaCertificate = certificate;
+                            data.(fieldName).braceCertificate = certificate;
                         end
                     end
                     data.(fieldName).time = h5read( ...
@@ -280,13 +279,12 @@ classdef Hdf5ResultRepository < handle
             data = struct;
             data.RSS = h5read(filePath, "/RSS");
             data.threshold = h5read(filePath, "/threshold");
-            trace = obj.readOptionalDataset(filePath, "/fluxResult/0001/betaTrace", []);
+            [trace, certificate] = obj.readBraceHistory(filePath, "/fluxResult/0001");
             if ~isempty(trace)
-                data.BetaTrace = trace;
+                data.BraceTrace = trace;
             end
-            certificate = obj.readOptionalDataset(filePath,"/fluxResult/0001/betaCertificate",[]);
             if ~isempty(certificate)
-                data.BetaCertificate = certificate;
+                data.BraceCertificate = certificate;
             end
             if options.IncludeExitFlags
                 data.ExitFlags = obj.readOptimizationExitFlags(filePath);
@@ -627,6 +625,19 @@ classdef Hdf5ResultRepository < handle
             end
 
         end % readOptionalDataset
+
+        function [trace, certificate] = readBraceHistory(obj, filePath, address)
+            % Results saved before BRACE was named use the prefix beta.
+            certificate = [];
+            for prefix = ["/brace", "/beta"]
+                trace = obj.readOptionalDataset(filePath, address + prefix + "Trace", []);
+                if ~isempty(trace)
+                    certificate = obj.readOptionalDataset( ...
+                        filePath, address + prefix + "Certificate", []);
+                    return
+                end
+            end
+        end
 
         function value = scalarString(~, rawValue, defaultValue)
 

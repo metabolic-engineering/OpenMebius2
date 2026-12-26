@@ -259,7 +259,7 @@ precedence.
 Counts must be positive integers. Mesh comparison needs at least two
 levels. Integration and reference tolerances must be positive.
 
-With `algorithm = "beta"`, a single serial search uses the optional `beta`
+With `algorithm = "brace"`, a single serial search uses the optional `brace`
 settings `maxNodes` (255), `maxSeconds` (60), `absoluteGap` (1e-6),
 `relativeGap` (1e-4), `localStarts` (8) and `verificationNodes` (0).
 `localStarts` is a nonnegative integer. It sets how many ranked local
@@ -269,7 +269,7 @@ operations. The limit applies separately to fitting, optional
 verification, and each confidence-interval refit. It excludes model
 preparation, FVA and saving the result.
 
-The optional HDF5 dataset `/fluxResult/0001/betaTrace` has nine columns
+The optional HDF5 dataset `/fluxResult/0001/braceTrace` has nine columns
 in MATLAB order. They store elapsed seconds, nodes visited, forward
 evaluations, best feasible RSS, lower bound, absolute gap, current gap
 tolerance, open regions and stop code. Code 0 marks intermediate rows.
@@ -282,7 +282,7 @@ Interval checks and auxiliary linear and quadratic programs count toward
 elapsed time only.
 
 When `verificationNodes` is positive, the optional row
-`/fluxResult/0001/betaCertificate` contains eight values in order.
+`/fluxResult/0001/braceCertificate` contains eight values in order.
 
 | Column | Meaning |
 | --- | --- |
@@ -297,10 +297,14 @@ search trace retains its own numerical estimates. The final trace time
 includes verification. Code 5 also applies if verification was requested
 and an otherwise successful numerical fit fails the independent check.
 
-Beta accepts both `CIConf.algorithm` values and stores the usual
+Batch files and results written before the solver was named BRACE use
+`beta`, `betaTrace` and `betaCertificate`. OpenMebius2 still reads these
+names. Saving a batch writes the current ones.
+
+BRACE accepts both `CIConf.algorithm` values and stores the usual
 confidence-interval datasets. Each grid point or Monte Carlo sample is
 refitted by one bounded search without verification. The saved settings
-are unchanged, but Beta runs with `CIConf.grid.iteration=1`,
+are unchanged, but BRACE runs with `CIConf.grid.iteration=1`,
 `CIConf.grid.parallelIterations=false` and
 `CIConf.MC.optimizationProcedure='single'`. An endpoint whose neighboring
 grid refit found no feasible fit is NaN in `/CI/fluxLB` or `/CI/fluxUB`.

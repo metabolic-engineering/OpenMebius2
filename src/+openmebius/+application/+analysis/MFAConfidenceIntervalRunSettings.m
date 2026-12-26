@@ -38,7 +38,7 @@ classdef MFAConfidenceIntervalRunSettings
                 end
                 obj.IterationSettings = iterations;
             else
-                if iterations.SolverOptions.Algorithm == "beta"
+                if iterations.SolverOptions.Algorithm == "brace"
                     % Each grid point or Monte Carlo sample is refitted by
                     % one deterministic bounded search. Repeated starts
                     % would repeat that search, and the independent
@@ -53,7 +53,7 @@ classdef MFAConfidenceIntervalRunSettings
                         GridSearchSettings = ...
                         ci.GridSearchSettings.withSingleTrial());
                     iterations = iterations.withSolverOptions( ...
-                        iterations.SolverOptions.withoutBetaVerification());
+                        iterations.SolverOptions.withoutBraceVerification());
                 end
                 obj.IterationSettings = iterations.withAnalysisMode( ...
                     openmebius.mfa.MFAAnalysisMode.SteadyState);

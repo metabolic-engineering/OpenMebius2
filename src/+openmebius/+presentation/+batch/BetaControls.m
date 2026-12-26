@@ -1,21 +1,23 @@
 classdef BetaControls
-    % BETACONTROLS RunConfig settings for the single bounded search.
+    % BETACONTROLS RunConfig settings for the BRACE search.
+    % RunConfig.mlapp calls this class by the former name of the solver.
     methods (Static)
         function install(app)
             algorithm = app.AlgorithmDropDown;
             algorithm.Items = unique([algorithm.Items, ...
-                {'Beta version','INST Fisher','INST Adjoint','INST Collocation'}], 'stable');
-            algorithm.Tooltip = "Beta is for steady state. Use INST Fisher for time courses, " + ...
+                {'BRACE','INST Fisher','INST Adjoint','INST Collocation'}], 'stable');
+            algorithm.Tooltip = "BRACE (branch and bound with convex EMU relaxation) is " + ...
+                "for steady state. Use INST Fisher for time courses, " + ...
                 "INST Adjoint for many variables or INST Collocation for a simultaneous state and flux fit.";
             app.AlgorithmCIDropDown.Tooltip = ...
                 "INST Fisher, INST Adjoint and INST Collocation support Grid search only. " + ...
-                "Beta supports Grid search and Monte Carlo.";
+                "BRACE supports Grid search and Monte Carlo.";
             grid = uigridlayout(app.GridLayout26, [7, 2], ...
                 'ColumnWidth', {'1x', 94}, 'RowHeight', {22, 23, 23, 23, 23, 23, '1x'}, ...
                 'Padding', [0 0 0 0], 'RowSpacing', 3, 'Visible', 'off');
             grid.Layout.Row = [4 5];
             grid.Layout.Column = 1;
-            header = uilabel(grid, 'Text', 'Steady-state MFA  /  Beta', 'FontWeight', 'bold');
+            header = uilabel(grid, 'Text', 'Steady-state MFA  /  BRACE', 'FontWeight', 'bold');
             header.Layout.Row = 1;
             header.Layout.Column = [1 2];
             labels = ["Maximum nodes", "Time limit (s)", "Absolute RSS gap", "Relative RSS gap", "Verification nodes"];
@@ -26,7 +28,7 @@ classdef BetaControls
                 label.Layout.Row = i + 1;
                 label.Layout.Column = 1;
                 field = uieditfield(grid, 'numeric', 'Limits', [0 Inf], ...
-                    'Tag', "Beta_" + names(i), 'ValueDisplayFormat', '%.6g');
+                    'Tag', "Brace_" + names(i), 'ValueDisplayFormat', '%.6g');
                 field.Layout.Row = i + 1;
                 field.Layout.Column = 2;
                 if names(i) == "maxNodes"
@@ -49,15 +51,15 @@ classdef BetaControls
             note.Layout.Row = 7;
             note.Layout.Column = [1 2];
             grid.UserData = fields;
-            algorithm.UserData = struct('beta',grid,'inst', ...
+            algorithm.UserData = struct('brace',grid,'inst', ...
                 openmebius.presentation.batch.InstSolverControls.install(app));
             algorithm.ValueChangedFcn = @(~, ~) openmebius.presentation.batch.BetaControls.refresh(app);
         end
 
         function render(app, viewModel)
-            fields = app.AlgorithmDropDown.UserData.beta.UserData;
+            fields = app.AlgorithmDropDown.UserData.brace.UserData;
             for name = string(fieldnames(fields))'
-                fields.(name).Value = viewModel.Beta.(name);
+                fields.(name).Value = viewModel.Brace.(name);
             end
             app.AlgorithmDropDown.UserData.inst = openmebius.presentation.batch ...
                 .InstSolverControls.render(app,app.AlgorithmDropDown.UserData.inst,viewModel);
@@ -65,30 +67,30 @@ classdef BetaControls
         end
 
         function viewModel = collect(app, viewModel)
-            fields = app.AlgorithmDropDown.UserData.beta.UserData;
+            fields = app.AlgorithmDropDown.UserData.brace.UserData;
             for name = string(fieldnames(fields))'
-                viewModel.Beta.(name) = fields.(name).Value;
+                viewModel.Brace.(name) = fields.(name).Value;
             end
             viewModel = openmebius.presentation.batch.InstSolverControls.collect( ...
                 app.AlgorithmDropDown.UserData.inst,viewModel);
         end
 
         function refresh(app)
-            beta = strcmp(app.AlgorithmDropDown.Value, 'Beta version');
-            app.AlgorithmDropDown.UserData.beta.Visible = matlab.lang.OnOffSwitchState(beta);
+            brace = strcmp(app.AlgorithmDropDown.Value, 'BRACE');
+            app.AlgorithmDropDown.UserData.brace.Visible = matlab.lang.OnOffSwitchState(brace);
             openmebius.presentation.batch.InstSolverControls.refresh( ...
                 app,app.AlgorithmDropDown.UserData.inst,string(app.AlgorithmDropDown.Value));
             % Preserve generic settings when switching back and forth.
             inst = startsWith(app.AlgorithmDropDown.Value, 'INST ');
-            generic = matlab.lang.OnOffSwitchState(~beta && ~inst);
+            generic = matlab.lang.OnOffSwitchState(~brace && ~inst);
             app.EnforceFluxBoundsCheckBox.Visible = generic;
             app.SearchOptimalFiniteDifferenceStepSizeCheckBox.Visible = generic;
             app.GridLayout10_19.Visible = generic;
             app.GridLayout25_2.Visible = generic;
             app.GridLayout10_17.Visible = generic;
             app.LargeScaleCheckBox.Visible = generic;
-            app.IterationSpinner.Enable = matlab.lang.OnOffSwitchState(~beta);
-            if beta
+            app.IterationSpinner.Enable = matlab.lang.OnOffSwitchState(~brace);
+            if brace
                 app.GridLayout26.RowHeight = {0, 0, 0, '1x', '1x'};
             else
                 app.GridLayout26.RowHeight = {'fit', 'fit', '1x', '1x', '1x'};

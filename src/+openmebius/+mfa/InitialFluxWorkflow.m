@@ -95,24 +95,24 @@ classdef InitialFluxWorkflow
             try
 
                 if ~isempty(input.Settings.InstFluxLimits)
-                    optimizationProblem = openmebius.mfa.BetaFluxDomain.directionalProblem( ...
+                    optimizationProblem = openmebius.mfa.BraceFluxDomain.directionalProblem( ...
                         optimizationProblem,input.ReversibleReactionIndices,input.Settings.InstFluxLimits);
                     result = openmebius.mfa.InstationaryStarts.generate( ...
                         optimizationProblem,input,obj.SeedBoundsPolicy,options);
                     return
-                elseif ~isempty(input.Settings.BetaFluxLimits)
+                elseif ~isempty(input.Settings.BraceFluxLimits)
                     % One deterministic feasible start, independent of the
                     % random sampling and soft efflux seed restrictions.
-                    optimizationProblem = openmebius.mfa.BetaFluxDomain.directionalProblem( ...
-                        optimizationProblem, input.ReversibleReactionIndices, input.Settings.BetaFluxLimits);
-                    domain = openmebius.mfa.BetaFluxDomain( ...
+                    optimizationProblem = openmebius.mfa.BraceFluxDomain.directionalProblem( ...
+                        optimizationProblem, input.ReversibleReactionIndices, input.Settings.BraceFluxLimits);
+                    domain = openmebius.mfa.BraceFluxDomain( ...
                         optimizationProblem, input.RightHandSide, 1e-8);
                     z = domain.start();
                     x = domain.Origin + domain.Basis * z;
                     rhs = optimizationProblem.composeRightHandSide(x);
                     flux = optimizationProblem.solveFlux(x);
                     if any(domain.A * z - domain.B > domain.Tolerance)
-                        error("OpenMebius2:Beta:ProjectionFailed", ...
+                        error("OpenMebius2:BRACE:ProjectionFailed", ...
                             "Could not establish a feasible starting flux. Check FVA bounds.");
                     end
                     objective = openmebius.mfa.SteadyStateObjective( ...
@@ -124,7 +124,7 @@ classdef InitialFluxWorkflow
                     result = openmebius.mfa.InitialFluxWorkflowResult.success( ...
                         Problem = optimizationProblem, Fluxes = flux, ...
                         RightHandSides = rhs, ObjectiveValues = objective.evaluateFlux(flux));
-                    report("info", "Beta uses one bounded search with a deterministic start.");
+                    report("info", "BRACE uses one bounded search with a deterministic start.");
                     return
                 end
 

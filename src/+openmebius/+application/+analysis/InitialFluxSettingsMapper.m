@@ -96,12 +96,12 @@ classdef InitialFluxSettingsMapper
 
             end
 
-            beta = isfield(config, 'algorithm') && strcmpi(config.algorithm, 'beta');
+            brace = isfield(config, 'algorithm') && strcmpi(config.algorithm, 'brace');
             limits = [];
             instLimits = [];
             specification = [];
             inst = openmebius.domain.batch.BatchConfig.instSolverDefaults();
-            if beta
+            if brace
                 candidate = 1;
                 limits = [config.fluxLB, config.fluxUB];
             elseif isfield(config,'algorithm') && startsWith(lower(string(config.algorithm)),"inst-")
@@ -111,7 +111,7 @@ classdef InitialFluxSettingsMapper
                 inst = openmebius.domain.batch.BatchConfig.instSolverOptions(config);
             end
             settings = openmebius.mfa.InitialFluxSettings( ...
-                BetaFluxLimits = limits, ...
+                BraceFluxLimits = limits, ...
                 InstFluxLimits = instLimits, ...
                 InstSpecification = specification, ...
                 InstTolerance = inst.integrationTolerance, ...

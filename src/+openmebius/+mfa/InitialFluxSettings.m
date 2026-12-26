@@ -4,7 +4,7 @@ classdef InitialFluxSettings
 
     properties (SetAccess = private)
         IterationCount (1, 1) double
-        BetaFluxLimits double
+        BraceFluxLimits double
         InstFluxLimits double
         InstSpecification
         InstTolerance (1,1) double
@@ -22,7 +22,7 @@ classdef InitialFluxSettings
 
             arguments
                 options.IterationCount (1, 1) double = 30
-                options.BetaFluxLimits double = []
+                options.BraceFluxLimits double = []
                 options.InstFluxLimits double = []
                 options.InstSpecification = []
                 options.InstTolerance (1,1) double {mustBePositive,mustBeFinite} = 1e-6
@@ -63,7 +63,7 @@ classdef InitialFluxSettings
             end
 
             obj.IterationCount = options.IterationCount;
-            obj.BetaFluxLimits = options.BetaFluxLimits;
+            obj.BraceFluxLimits = options.BraceFluxLimits;
             obj.InstFluxLimits = options.InstFluxLimits;
             obj.InstSpecification = options.InstSpecification;
             obj.InstTolerance = options.InstTolerance;

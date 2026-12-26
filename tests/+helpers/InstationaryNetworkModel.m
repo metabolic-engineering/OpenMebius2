@@ -1,7 +1,7 @@
-classdef InstationaryNetworkModel < helpers.BetaNetworkModel
+classdef InstationaryNetworkModel < helpers.BraceNetworkModel
     methods
         function obj = InstationaryNetworkModel()
-            obj@helpers.BetaNetworkModel(Convolution=true);
+            obj@helpers.BraceNetworkModel(Convolution=true);
         end
 
         function S = getS(~)

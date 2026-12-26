@@ -1,5 +1,5 @@
-classdef BetaSolver
-    % BETASOLVER Spatial branch and bound for bounded steady-state 13C-MFA.
+classdef BraceSolver
+    % BRACESOLVER Spatial branch and bound for bounded steady-state 13C-MFA.
     % The local metric uses weighted MDV and efflux residuals. Branches
     % are pruned with interval enclosures and dual bounds on EMU balances.
 
@@ -12,12 +12,12 @@ classdef BetaSolver
             end
             problem = objective.Problem;
             rhs = objective.RightHandSide;
-            domain = openmebius.mfa.BetaFluxDomain(problem, rhs, ...
+            domain = openmebius.mfa.BraceFluxDomain(problem, rhs, ...
                 settings.ConstraintTolerance, options.LinearEqualityMatrix, ...
                 options.LinearEqualityRightHandSide);
-            bounds = openmebius.mfa.BetaEMUBounds(objective);
-            derivative = openmebius.mfa.BetaEMUSensitivity(objective, domain.Map);
-            geometry = openmebius.mfa.BetaLocalGeometry(derivative.Efflux);
+            bounds = openmebius.mfa.BraceEMUBounds(objective);
+            derivative = openmebius.mfa.BraceEMUSensitivity(objective, domain.Map);
+            geometry = openmebius.mfa.BraceLocalGeometry(derivative.Efflux);
             correctionCount = 0;
             schurCount = 0;
             rejectedBlocks = 0;
@@ -75,13 +75,13 @@ classdef BetaSolver
             record();
             intervalBound = lower;
             if isfinite(upper) && upper - lower > tolerance() && ~stopped()
-                relaxation = openmebius.mfa.BetaEMURelaxation(objective, domain);
+                relaxation = openmebius.mfa.BraceEMURelaxation(objective, domain);
                 [rootLo, rootHi] = relaxation.initialBox(upper, rootStates);
                 [rootBound, queue.split, rootLo, rootHi, rootStats] = ...
                     relaxation.bound(rootLo, rootHi, upper, true, @stopped);
                 lower = max(lower, rootBound);
                 queue.bound = lower;
-                report("info", compose("Beta root RSS lower bound %.6g, %d auxiliary LPs.", ...
+                report("info", compose("BRACE root RSS lower bound %.6g, %d auxiliary LPs.", ...
                     lower, rootStats(3)));
                 record();
             end
@@ -103,7 +103,7 @@ classdef BetaSolver
                 if status ~= 0
                     break
                 end
-                if nodes + 2 > settings.BetaMaxNodes
+                if nodes + 2 > settings.BraceMaxNodes
                     status = 2;
                     break
                 end
@@ -155,7 +155,7 @@ classdef BetaSolver
                 queue([queue.bound] >= upper) = [];
                 if isempty(queue)
                     if ~isfinite(upper)
-                        error("OpenMebius2:Beta:Infeasible", ...
+                        error("OpenMebius2:BRACE:Infeasible", ...
                             "No region satisfies the linear flux constraints.");
                     end
                     lower = upper;
@@ -175,7 +175,7 @@ classdef BetaSolver
             end
 
             if ~isfinite(upper)
-                error("OpenMebius2:Beta:NoRegularFit", ...
+                error("OpenMebius2:BRACE:NoRegularFit", ...
                     "No feasible regular EMU solution was found. " + ...
                     "Check zero turnover, singular blocks and the search limits.");
             end
@@ -192,14 +192,14 @@ classdef BetaSolver
                 end
             end
             certificate = [];
-            if settings.BetaVerificationNodes > 0 && ~isfield(options,'ProfileThreshold') && ~options.CancellationRequested()
-                certificate = openmebius.mfa.BetaCertificate.verify(objective,bestX, ...
+            if settings.BraceVerificationNodes > 0 && ~isfield(options,'ProfileThreshold') && ~options.CancellationRequested()
+                certificate = openmebius.mfa.BraceCertificate.verify(objective,bestX, ...
                     LinearEqualityMatrix=options.LinearEqualityMatrix, ...
                     LinearEqualityRightHandSide=options.LinearEqualityRightHandSide, ...
-                    MaxNodes=settings.BetaVerificationNodes, MaxSeconds=settings.BetaMaxSeconds, ...
-                    AbsoluteGap=settings.BetaAbsoluteGap, RelativeGap=settings.BetaRelativeGap, ...
+                    MaxNodes=settings.BraceVerificationNodes, MaxSeconds=settings.BraceMaxSeconds, ...
+                    AbsoluteGap=settings.BraceAbsoluteGap, RelativeGap=settings.BraceRelativeGap, ...
                     CancellationRequested=options.CancellationRequested);
-                report("info",compose("Beta verification %s. RSS interval [%.8g, %.8g].", ...
+                report("info",compose("BRACE verification %s. RSS interval [%.8g, %.8g].", ...
                     certificate.status,certificate.lowerBound,certificate.upperBound));
                 if certificate.status=="canceled"
                     status = 6;
@@ -209,10 +209,10 @@ classdef BetaSolver
             end
             record();
             trace(end, 9) = status;
-            reason = openmebius.mfa.BetaSolver.statusText(status);
-            report("info", compose("Beta %s. RSS %.8g, lower %.8g, gap %.4g, %d nodes.", ...
+            reason = openmebius.mfa.BraceSolver.statusText(status);
+            report("info", compose("BRACE %s. RSS %.8g, lower %.8g, gap %.4g, %d nodes.", ...
                 reason, upper, lower, upper - lower, nodes));
-            output = struct("betaTrace", trace, "status", reason, ...
+            output = struct("braceTrace", trace, "status", reason, ...
                 "upperBound", upper, "lowerBound", lower, "gap", upper - lower, ...
                 "gapTolerance", tolerance(), "nodes", nodes, "funcCount", evaluations, ...
                 "iterations", localIterations, "constrviolation", bestViolation);
@@ -232,9 +232,15 @@ classdef BetaSolver
                 "acceleratedSteps", correctionCount, "singularCandidates", rejectedBlocks, ...
                 "rankedStarts", startStats(1), "refinedStarts", startStats(2));
             output.local.trustHistory = trustHistory;
+<<<<<<< HEAD:src/+openmebius/+mfa/BetaSolver.m
             if ~isempty(settings.BetaFluxLimits) && status ~= 6
                 output.fluxLimits = openmebius.mfa.BetaFluxLimits.report( ...
                     objective, domain.Map, bestFlux, settings.BetaFluxLimits, ...
+=======
+            if ~isempty(settings.BraceFluxLimits) && status ~= 6
+                output.fluxLimits = openmebius.mfa.BraceFluxLimits.report( ...
+                    objective, domain.Map, bestFlux, settings.BraceFluxLimits, ...
+>>>>>>> feature/beta-solver:src/+openmebius/+mfa/BraceSolver.m
                     tolerance(), report);
             end
             result = openmebius.mfa.SteadyStateResult(IndependentValues = bestX, ...
@@ -277,13 +283,13 @@ classdef BetaSolver
                 % within half of the time limit. Sampling stops after an
                 % eighth of it. The fixed stream repeats the result unless
                 % a time limit binds.
-                wanted = settings.BetaLocalStarts;
+                wanted = settings.BraceLocalStarts;
                 if wanted <= 0 || isempty(domain.Lower)
                     return
                 end
                 phase = toc(started);
-                sampling = phase + settings.BetaMaxSeconds / 8;
-                deadline = phase + settings.BetaMaxSeconds / 2;
+                sampling = phase + settings.BraceMaxSeconds / 8;
+                deadline = phase + settings.BraceMaxSeconds / 2;
                 stream = RandStream("mt19937ar", "Seed", 1);
                 count = numel(domain.Lower);
                 faceRows = [domain.A; eye(count); -eye(count)];
@@ -345,12 +351,12 @@ classdef BetaSolver
                     refine(pool(:, pick), poolResiduals{pick});
                     startStats(2) = startStats(2) + 1;
                 end
-                report("info", compose("Beta refined %d of %d ranked starts. RSS %.8g.", ...
+                report("info", compose("BRACE refined %d of %d ranked starts. RSS %.8g.", ...
                     startStats(2), startStats(1), upper));
             end
 
             function value = tolerance()
-                value = settings.BetaAbsoluteGap + settings.BetaRelativeGap * max(1, abs(upper));
+                value = settings.BraceAbsoluteGap + settings.BraceRelativeGap * max(1, abs(upper));
             end
 
             function code = stopped()
@@ -359,7 +365,7 @@ classdef BetaSolver
                     code = 6;
                 elseif isfinite(threshold) && isfinite(upper) && (upper <= threshold || lower > threshold)
                     code = 7;
-                elseif toc(started) >= settings.BetaMaxSeconds
+                elseif toc(started) >= settings.BraceMaxSeconds
                     code = 3;
                 elseif evaluations >= settings.MaxFunctionEvaluations
                     code = 4;
@@ -371,7 +377,7 @@ classdef BetaSolver
                     return
                 end
                 if lower > upper + 1e-8 * (1 + upper)
-                    error("OpenMebius2:Beta:InconsistentBounds", ...
+                    error("OpenMebius2:BRACE:InconsistentBounds", ...
                         "Numerical lower bound exceeds the feasible RSS.");
                 end
                 lower = min(lower, upper);
@@ -384,7 +390,7 @@ classdef BetaSolver
                     trace(end, 1) = elapsed;
                 end
                 if elapsed - lastReport >= 5
-                    report("info", compose("Beta  %d nodes  |  RSS %.6g  |  gap %.4g", ...
+                    report("info", compose("BRACE  %d nodes  |  RSS %.6g  |  gap %.4g", ...
                         nodes, upper, upper - lower));
                     lastReport = elapsed;
                 end

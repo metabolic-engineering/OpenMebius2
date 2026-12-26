@@ -67,18 +67,18 @@ classdef RunConfigMapperTest < matlab.unittest.TestCase
             end
         end
 
-        function betaRoundTripsAndUsesOneBoundedSearch(testCase)
+        function braceRoundTripsAndUsesOneBoundedSearch(testCase)
             config = openmebius.domain.batch.BatchConfig.defaultConfig();
             vm = openmebius.presentation.batch.RunConfigMapper.toViewModel(config);
-            vm.Algorithm = "Beta version";
-            vm.Beta.maxNodes = 123;
-            vm.Beta.verificationNodes = 41;
-            vm.Beta.absoluteGap = 0.02;
+            vm.Algorithm = "BRACE";
+            vm.Brace.maxNodes = 123;
+            vm.Brace.verificationNodes = 41;
+            vm.Brace.absoluteGap = 0.02;
             saved = openmebius.presentation.batch.RunConfigMapper.fromViewModel(vm, config);
-            testCase.verifyEqual(saved.algorithm, 'beta');
+            testCase.verifyEqual(saved.algorithm, 'brace');
             restored = openmebius.presentation.batch.RunConfigMapper.toViewModel(saved);
-            testCase.verifyEqual(restored.Algorithm, "Beta version");
-            testCase.verifyEqual(restored.Beta, vm.Beta);
+            testCase.verifyEqual(restored.Algorithm, "BRACE");
+            testCase.verifyEqual(restored.Brace, vm.Brace);
             mapped = openmebius.application.analysis.MFAAnalysisSettingsMapper.tryFromBatchConfig(saved);
             settings = mapped.Settings;
             testCase.verifyFalse(settings.UseParallel);
@@ -86,20 +86,20 @@ classdef RunConfigMapperTest < matlab.unittest.TestCase
             solver = settings.IterationSettings.SolverOptions;
             testCase.verifyTrue(solver.EnforceFluxBounds);
             testCase.verifyFalse(solver.StepSizeSearchEnabled);
-            testCase.verifyEqual(solver.BetaMaxNodes, 123);
-            testCase.verifyEqual(solver.BetaVerificationNodes,41);
+            testCase.verifyEqual(solver.BraceMaxNodes, 123);
+            testCase.verifyEqual(solver.BraceVerificationNodes,41);
             for method = ["Grid search", "Monte Carlo"]
                 interval = saved;
                 interval.CIConf.algorithm = char(method);
                 interval.isCalcCI = true;
                 openmebius.domain.batch.BatchConfig.validate(interval);
             end
-            testCase.verifyEqual(solver.BetaAbsoluteGap, 0.02);
+            testCase.verifyEqual(solver.BraceAbsoluteGap, 0.02);
             for field = ["isINSTMFA", "suggestNextFlux"]
                 invalid = saved;
                 invalid.(field) = true;
                 testCase.verifyError(@() openmebius.domain.batch.BatchConfig.validate(invalid), ...
-                    "OpenMebius2:BatchConfig:UnsupportedBetaMode");
+                    "OpenMebius2:BatchConfig:UnsupportedBRACEMode");
             end
         end
 

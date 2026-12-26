@@ -289,30 +289,31 @@ All model fragments are written, and the fit uses those marked `Used` in
 the model MS sheet. The `reference` folder also records the pool sizes
 and their turnover times.
 
-# Bounded steady-state fitting (Beta)
+# Bounded steady-state fitting (BRACE)
 
 After importing the experiment and calculating its MDVs, run one bounded
-search. The Beta solver uses the FVA bounds and a deterministic start.
+search. BRACE (branch and bound with convex EMU relaxation) uses the FVA
+bounds and a deterministic start.
 While the gap is open, it also refines `localStarts` ranked starts from a
-fixed random stream. Beta uses an analytic EMU Jacobian. The iteration
+fixed random stream. BRACE uses an analytic EMU Jacobian. The iteration
 count for random starts, parallel start mode and finite-difference
-settings are ignored. Keep INST-MFA and tracer suggestions disabled. Beta
+settings are ignored. Keep INST-MFA and tracer suggestions disabled. BRACE
 supports Grid search and Monte Carlo confidence intervals.
 
 ```matlab
 config = project.defaultBatchConfig();
-config.algorithm = 'beta';
-config.beta.maxNodes = 255;
-config.beta.maxSeconds = 60;
-config.beta.absoluteGap = 1e-6;
-config.beta.relativeGap = 1e-4;
-config.beta.localStarts = 8;        % Set 0 to skip the ranked local starts.
-config.beta.verificationNodes = 0;  % Set a positive budget to verify the fit.
-id = project.addBatch("Beta fit", Experiments="WT_ecoli", Config=config);
+config.algorithm = 'brace';
+config.brace.maxNodes = 255;
+config.brace.maxSeconds = 60;
+config.brace.absoluteGap = 1e-6;
+config.brace.relativeGap = 1e-4;
+config.brace.localStarts = 8;        % Set 0 to skip the ranked local starts.
+config.brace.verificationNodes = 0;  % Set a positive budget to verify the fit.
+id = project.addBatch("BRACE fit", Experiments="WT_ecoli", Config=config);
 outcome = project.run();
 assert(outcome.Succeeded);
 history = project.getResult(id, FullHistory=true);
-t = history.fluxResult0001.betaTrace;
+t = history.fluxResult0001.braceTrace;
 disp(array2table(t(end,:), VariableNames=["seconds","nodes","evaluations", ...
     "RSS","lowerBound","gap","tolerance","openBoxes","stopCode"]));
 ```
@@ -320,10 +321,14 @@ disp(array2table(t(end,:), VariableNames=["seconds","nodes","evaluations", ...
 Check the final stop code even when the batch succeeded. Code 1 means the
 numerical gap criterion was met and the final point check passed. All
 other final codes leave optimality unresolved.
-See [the solver description](architecture.md#bounded-steady-state-solver-beta)
+See [the solver description](architecture.md#bounded-steady-state-solver-brace)
 for limits and interpretation.
 
+<<<<<<< HEAD
 Beta keeps every one-way rate at or below `config.fluxUB` in the forward
+=======
+BRACE keeps every one-way rate at or below `config.fluxUB` in the forward
+>>>>>>> feature/beta-solver
 and `-config.fluxLB` in the reverse direction. If these bounds may hold
 the RSS up, a warning in the log and the `MessageReporter` names the
 reactions. Widen both bounds and refit, for example with
@@ -331,14 +336,14 @@ reactions. Widen both bounds and refit, for example with
 
 ## Independent gap verification
 
-Enable verification with `config.beta.verificationNodes = 511` before
+Enable verification with `config.brace.verificationNodes = 511` before
 adding a batch, or enter the budget in **Verification nodes**. Read the
-eight values from `history.fluxResult0001.betaCertificate` as described
+eight values from `history.fluxResult0001.braceCertificate` as described
 in the [result format](format.md). The numerical trace remains available.
 To verify an existing low-level fit, supply the independent RHS values.
 
 ```matlab
-proof = openmebius.mfa.BetaCertificate.verify( ...
+proof = openmebius.mfa.BraceCertificate.verify( ...
     objective, fit.IndependentValues, MaxNodes=511, MaxSeconds=60, ...
     AbsoluteGap=1e-6, RelativeGap=1e-4);
 disp([proof.lowerBound proof.upperBound])
@@ -353,7 +358,7 @@ Fixed rates with rounded endpoints can prevent a feasibility proof.
 ## Confidence intervals in batches
 
 Set `config.isCalcCI = true` and `config.CIConf.algorithm` to
-`'Grid search'` or `'Monte Carlo'`. Beta uses the standard procedures and
+`'Grid search'` or `'Monte Carlo'`. BRACE uses the standard procedures and
 refits each grid point or perturbed sample with one bounded search. Select
 reactions in the usual Grid search controls. The interval mode, point
 count, threshold, alpha and worker count apply. Grid trials and Monte
@@ -363,7 +368,7 @@ without a feasible fit is NaN. Monte Carlo excludes such samples.
 
 ## Profile likelihood intervals
 
-`BetaFluxProfile` computes adaptive profiles for a low-level fit. Each
+`BraceFluxProfile` computes adaptive profiles for a low-level fit. Each
 fixed-value or tail solve can consume a separate fit budget. For arbitrary
 linear combinations, including directional and net rates, use one row of
 C per requested quantity. The example assumes the first two directional
@@ -373,7 +378,7 @@ rates form a reversible pair.
 C = zeros(2, numel(fit.Flux));
 C(1,1) = 1;
 C(2,1:2) = [1 -1];
-[ci, details] = openmebius.mfa.BetaFluxProfile.interval( ...
+[ci, details] = openmebius.mfa.BraceFluxProfile.interval( ...
     objective, fit.Flux, C, Alpha=0.05, Tolerance=1e-5, MaxSteps=32);
 disp(ci)
 disp(details.curves{1})  % contrast, fitted RSS, numerical lower bound
@@ -397,7 +402,7 @@ the base fit only.
 
 ## Flux ranges at a fixed RSS cutoff
 
-For a low-level `SteadyStateObjective` with the directional Beta problem
+For a low-level `SteadyStateObjective` with the directional BRACE problem
 and a regular fit returned by `MFAIterationRunner`, request one row of
 `C` per flux or linear combination. The example assumes reactions 1 and
 2 form a reversible pair.
@@ -406,7 +411,7 @@ and a regular fit returned by `MFAIterationRunner`, request one row of
 C = zeros(2, numel(fit.Flux));
 C(1,1) = 1;
 C(2,1:2) = [1 -1];
-[ranges, info] = openmebius.mfa.BetaFluxProfile.enclose( ...
+[ranges, info] = openmebius.mfa.BraceFluxProfile.enclose( ...
     objective, fit.Flux, 1.0, C, Passes=8);
 disp(ranges)
 disp(info.rssCutoff)

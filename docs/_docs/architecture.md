@@ -140,9 +140,10 @@ so parallel iteration callbacks do not capture unused initial candidates.
 If fewer candidates are available, all are retained for the existing reduced
 iteration run. Candidate generation and ranking are unchanged.
 
-# Bounded steady-state solver (Beta)
+# Bounded steady-state solver (BRACE)
 
-In **Config → Optimization → Calculation algorithm**, select **Beta version**.
+BRACE stands for BRanch-And-bound with Convex EMU relaxation. To use it,
+select **BRACE** in **Config → Optimization → Calculation algorithm**.
 The solver fits steady-state MDVs and measured net effluxes jointly. It uses
 the same fragment mask, experiment columns, standard deviations and weighted
 RSS as `SteadyStateObjective`. **Grid search** and **Monte Carlo**
@@ -155,13 +156,13 @@ failed. The adjacent profile endpoint stays NaN, and Monte Carlo excludes
 the sample. Tracer suggestions still require a generic solver. The
 dedicated INST algorithms are described below.
 
-* `BetaFluxDomain` converts the two signed half-intervals stored by FVA into
+* `BraceFluxDomain` converts the two signed half-intervals stored by FVA into
   constraints on the net rate. Both one-way rates are nonnegative. The
   forward cap is `fluxUB` and the reverse cap is `-fluxLB`. The search covers
   only this bounded model. The solver eliminates fixed flux equalities
   before branching and projects a deterministic initial point onto the
   remaining linear constraints.
-* `BetaSolver` minimizes the weighted residual vector locally in a Fisher
+* `BraceSolver` minimizes the weighted residual vector locally in a Fisher
   trust region. For independent Gaussian measurements with known standard
   deviations, the whitened Jacobian J gives the metric J'J. A step d must
   satisfy the flux constraints and `norm(J*d) <= radius`. The quadratic
@@ -172,13 +173,13 @@ dedicated INST algorithms are described below.
   local step. Below 0.25 the radius shrinks by a factor of four. Above
   0.75 a step using at least 90% of the radius doubles it. The incumbent
   retains any better feasible evaluation, even from a rejected model step.
-  `BetaEMUSensitivity` differentiates
+  `BraceEMUSensitivity` differentiates
   the unshifted equation `A X = B Y` as `A dX = dB Y + B dY - dA X`.
   Each DM block solves all reduced directions together. Products in the
   input and fragment convolutions use the product rule. Each upper bound
   comes from a feasible forward evaluation. Singular EMU blocks and invalid
   predicted MDVs are rejected. Local failure never prunes a region.
-* `BetaLocalGeometry` separates directions that change measured net efflux
+* `BraceLocalGeometry` separates directions that change measured net efflux
   from the null space of the efflux Jacobian. QR elimination gives a
   square-root Schur complement. A step that violates a bound is recomputed
   with all linear constraints. During the first twelve local iterations
@@ -187,13 +188,13 @@ dedicated INST algorithms are described below.
   the cross terms in each convolution. The correction is tangent to binding
   constraints. The solver accepts it only when it improves the forward RSS
   over the current point and the uncorrected trial when available.
-* `BetaEMUBounds` propagates midpoint and radius through DM blocks and
+* `BraceEMUBounds` propagates midpoint and radius through DM blocks and
   convolutions using the same unshifted equations. If the
   interval residual check fails, the affected block contributes no range
   restriction. Measurements of identical EMU expressions share one prediction
   within each experiment. Their within-group variation contributes a fixed
   RSS. Distance to the remaining observation intervals bounds the rest.
-* `BetaEMURelaxation` retains the linear EMU balances, with one auxiliary
+* `BraceEMURelaxation` retains the linear EMU balances, with one auxiliary
   variable for each distinct product. It intersects interval enclosures
   with the range of measurements that can still improve the incumbent.
   The compiler checks each constant and flux coefficient for mass balance
@@ -207,7 +208,7 @@ dedicated INST algorithms are described below.
   unbounded variables. Above 500 products it can also omit balances using
   unobserved intermediate states with width greater than 0.95. Removing rows
   weakens the bound and keeps the smaller QP a relaxation.
-* `BetaConvexBounds` solves a convex quadratic program with `quadprog`.
+* `BraceConvexBounds` solves a convex quadratic program with `quadprog`.
   Fixed-factor products are substituted in the balances. Sparse pivots
   remove unpenalized variables in short equations and transport their
   bounds to the remaining columns. Measured factors, requested contrasts
@@ -224,7 +225,7 @@ dedicated INST algorithms are described below.
   RSS cutoff.
   These limits also use the dual multipliers. Failed solves leave the
   previous bounds in force. The solver requires Optimization Toolbox.
-* If the gap is still open after the root relaxation, `BetaSolver` runs
+* If the gap is still open after the root relaxation, `BraceSolver` runs
   ranked local starts. Local searches from the start, the box midpoint and
   leaf centres can all stay in one basin of a large model. The best fit can
   lie on a face where several fluxes vanish. Candidates lie between random
@@ -243,7 +244,11 @@ dedicated INST algorithms are described below.
   `absoluteGap + relativeGap * max(1, abs(U))` of the global lower bound.
   An inconclusive check returns the numerical resolution limit.
   The resulting trace contains numerical estimates in double precision.
+<<<<<<< HEAD
 * After the base fit, `BetaFluxLimits` finds the reactions with a one-way
+=======
+* After the base fit, `BraceFluxLimits` finds the reactions with a one-way
+>>>>>>> feature/beta-solver
   rate at `fluxUB` or `-fluxLB`. SQP applies these values only to FVA and
   its starts unless `fmincon.enforceFluxBounds` is set, so it can reach a
   lower RSS when an exchange is faster than the cap. Equal steps in both
@@ -263,14 +268,14 @@ optimization progress independently of the chi-square goodness-of-fit test.
 
 ## Independent numerical verification
 
-Set **Verification nodes** above zero to run `BetaCertificate` on the
+Set **Verification nodes** above zero to run `BraceCertificate` on the
 original directional flux box. The default is zero. This second search
 has its own node budget and uses the configured time limit again.
 It checks the base fit only. Confidence-interval refits skip it.
 It starts from the original balance and inequality rows. It inherits
 no cuts, affine reduction or pruning decisions from the fast search.
 
-`BetaInterval` encloses the real result of each binary64 addition,
+`BraceInterval` encloses the real result of each binary64 addition,
 multiplication and reciprocal using outward rounding. Exact copies,
 zero products and sign changes can keep singleton intervals. Reductions
 use explicit interval operations. The implementation assumes IEEE 754
@@ -301,7 +306,7 @@ or the numerical profile endpoints.
 The following traces are single runs of the tutorial model on MATLAB
 R2026a Update 3. Each search allowed 255 nodes and 60 seconds. The
 first run used saved inputs and the subsequent runs used fresh projects
-with the Beta algorithm. The measured free
+with the BRACE algorithm. The measured free
 efflux penalty was empty. The solver times exclude project setup and
 storage. Other tests ran concurrently with the new fit.
 
@@ -364,7 +369,7 @@ rebuilding the network. Existing MAT caches and MDV ordering are unchanged.
 At steady state, `EMUMDVCalculator` moves the contributions from previously
 solved blocks to the right-hand side and solves each diagonal block
 without a diagonal shift. Zero scalar turnover and blocks with reciprocal
-condition number below `1e-12` yield undefined distributions (NaN). Beta
+condition number below `1e-12` yield undefined distributions (NaN). BRACE
 rejects such candidates, even if their affected pools are unmeasured.
 This restricts the search to regular steady states. It does not assign a
 label distribution to a disconnected pool. For generic INST-MFA fits, `ode15s` integrates only the

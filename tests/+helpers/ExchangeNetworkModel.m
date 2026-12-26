@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 classdef ExchangeNetworkModel < helpers.BetaNetworkModel
+=======
+classdef ExchangeNetworkModel < helpers.BraceNetworkModel
+>>>>>>> feature/beta-solver
     % Pools X and Y, each with one input of rate 1, exchange through r1.
     % The labeling differs by 1/(1+2e) between them at exchange rate e.
     methods
