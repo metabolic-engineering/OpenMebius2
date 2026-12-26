@@ -243,6 +243,17 @@ dedicated INST algorithms are described below.
   `absoluteGap + relativeGap * max(1, abs(U))` of the global lower bound.
   An inconclusive check returns the numerical resolution limit.
   The resulting trace contains numerical estimates in double precision.
+* After the base fit, `BetaFluxLimits` finds the reactions with a one-way
+  rate at `fluxUB` or `-fluxLB`. SQP applies these values only to FVA and
+  its starts unless `fmincon.enforceFluxBounds` is set, so it can reach a
+  lower RSS when an exchange is faster than the cap. Equal steps in both
+  directions of a reaction keep every net rate. The slope of the RSS along
+  such a step, extended to twice the cap, estimates the possible decrease.
+  Fast exchange saturates, so the actual decrease is usually smaller.
+  A warning names the reactions whose estimate exceeds the gap tolerance
+  and those with a net rate at a cap. Other contacts give one information
+  line. Rates fixed by measurements and balances are left out.
+  Confidence-interval refits skip the check.
 
 Select a batch in **Result → Overview** or **MDV**. **RSS bounds** shows
 the best feasible RSS and the global lower bound over time. **RSS gap**
