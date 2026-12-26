@@ -244,11 +244,7 @@ dedicated INST algorithms are described below.
   `absoluteGap + relativeGap * max(1, abs(U))` of the global lower bound.
   An inconclusive check returns the numerical resolution limit.
   The resulting trace contains numerical estimates in double precision.
-<<<<<<< HEAD
-* After the base fit, `BetaFluxLimits` finds the reactions with a one-way
-=======
 * After the base fit, `BraceFluxLimits` finds the reactions with a one-way
->>>>>>> feature/beta-solver
   rate at `fluxUB` or `-fluxLB`. SQP applies these values only to FVA and
   its starts unless `fmincon.enforceFluxBounds` is set, so it can reach a
   lower RSS when an exchange is faster than the cap. Equal steps in both

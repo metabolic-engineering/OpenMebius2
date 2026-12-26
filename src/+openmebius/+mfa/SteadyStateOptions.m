@@ -12,15 +12,6 @@ classdef SteadyStateOptions
         InstMaxStepAttempts (1,1) double
         InstMaxKrylovDirections (1,1) double
         InstCollocationSteps (1,1) double
-<<<<<<< HEAD
-        BetaMaxNodes (1, 1) double
-        BetaVerificationNodes (1, 1) double
-        BetaMaxSeconds (1, 1) double
-        BetaAbsoluteGap (1, 1) double
-        BetaRelativeGap (1, 1) double
-        BetaLocalStarts (1, 1) double
-        BetaFluxLimits double  % [fluxLB fluxUB] to check after the base fit
-=======
         BraceMaxNodes (1, 1) double
         BraceVerificationNodes (1, 1) double
         BraceMaxSeconds (1, 1) double
@@ -28,7 +19,6 @@ classdef SteadyStateOptions
         BraceRelativeGap (1, 1) double
         BraceLocalStarts (1, 1) double
         BraceFluxLimits double  % [fluxLB fluxUB] to check after the base fit
->>>>>>> feature/beta-solver
         MaxFunctionEvaluations (1, 1) double
         MaxIterations (1, 1) double
         FunctionTolerance (1, 1) double
@@ -65,15 +55,6 @@ classdef SteadyStateOptions
                 options.InstMaxStepAttempts (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 12
                 options.InstMaxKrylovDirections (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 20
                 options.InstCollocationSteps (1,1) double {mustBeFinite,mustBePositive,mustBeInteger} = 4
-<<<<<<< HEAD
-                options.BetaMaxNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBePositive} = 255
-                options.BetaVerificationNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 0
-                options.BetaMaxSeconds (1, 1) double {mustBeFinite, mustBePositive} = 60
-                options.BetaAbsoluteGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-6
-                options.BetaRelativeGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-4
-                options.BetaLocalStarts (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 8
-                options.BetaFluxLimits double {mustBeFinite} = []
-=======
                 options.BraceMaxNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBePositive} = 255
                 options.BraceVerificationNodes (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 0
                 options.BraceMaxSeconds (1, 1) double {mustBeFinite, mustBePositive} = 60
@@ -81,7 +62,6 @@ classdef SteadyStateOptions
                 options.BraceRelativeGap (1, 1) double {mustBeFinite, mustBeNonnegative} = 1e-4
                 options.BraceLocalStarts (1, 1) double {mustBeFinite, mustBeInteger, mustBeNonnegative} = 8
                 options.BraceFluxLimits double {mustBeFinite} = []
->>>>>>> feature/beta-solver
                 options.MaxFunctionEvaluations (1, 1) double ...
                     {mustBeInteger, mustBePositive} = 1000000
                 options.MaxIterations (1, 1) double ...
@@ -123,15 +103,6 @@ classdef SteadyStateOptions
             obj.InstMaxStepAttempts = options.InstMaxStepAttempts;
             obj.InstMaxKrylovDirections = options.InstMaxKrylovDirections;
             obj.InstCollocationSteps = options.InstCollocationSteps;
-<<<<<<< HEAD
-            obj.BetaMaxNodes = options.BetaMaxNodes;
-            obj.BetaVerificationNodes = options.BetaVerificationNodes;
-            obj.BetaMaxSeconds = options.BetaMaxSeconds;
-            obj.BetaAbsoluteGap = options.BetaAbsoluteGap;
-            obj.BetaRelativeGap = options.BetaRelativeGap;
-            obj.BetaLocalStarts = options.BetaLocalStarts;
-            obj.BetaFluxLimits = options.BetaFluxLimits;
-=======
             obj.BraceMaxNodes = options.BraceMaxNodes;
             obj.BraceVerificationNodes = options.BraceVerificationNodes;
             obj.BraceMaxSeconds = options.BraceMaxSeconds;
@@ -139,7 +110,6 @@ classdef SteadyStateOptions
             obj.BraceRelativeGap = options.BraceRelativeGap;
             obj.BraceLocalStarts = options.BraceLocalStarts;
             obj.BraceFluxLimits = options.BraceFluxLimits;
->>>>>>> feature/beta-solver
             obj.MaxFunctionEvaluations = options.MaxFunctionEvaluations;
             obj.MaxIterations = options.MaxIterations;
             obj.FunctionTolerance = options.FunctionTolerance;
@@ -164,22 +134,13 @@ classdef SteadyStateOptions
 
         end % constructor
 
-<<<<<<< HEAD
-        function obj = withoutBetaVerification(obj)
-=======
         function obj = withoutBraceVerification(obj)
->>>>>>> feature/beta-solver
             % The independent certificate and the check of the flux bounds
             % apply to the base fit. Refits for confidence intervals keep
             % the numerical search alone.
 
-<<<<<<< HEAD
-            obj.BetaVerificationNodes = 0;
-            obj.BetaFluxLimits = [];
-=======
             obj.BraceVerificationNodes = 0;
             obj.BraceFluxLimits = [];
->>>>>>> feature/beta-solver
 
         end % withoutBraceVerification
 

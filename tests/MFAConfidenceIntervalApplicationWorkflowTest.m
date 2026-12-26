@@ -294,15 +294,9 @@ classdef MFAConfidenceIntervalApplicationWorkflowTest < ...
             testCase.verifyEqual(service.CallCount,numel(profile.FixedFluxValues));
             testCase.verifyEqual([result.LowerBounds result.UpperBounds],[0 10]);
             solver = service.LastInput.Settings.SolverOptions;
-<<<<<<< HEAD
-            testCase.verifyEqual(solver.Algorithm,"beta");
-            testCase.verifyEqual(solver.BetaVerificationNodes,0);
-            testCase.verifyEmpty(solver.BetaFluxLimits);
-=======
             testCase.verifyEqual(solver.Algorithm,"brace");
             testCase.verifyEqual(solver.BraceVerificationNodes,0);
             testCase.verifyEmpty(solver.BraceFluxLimits);
->>>>>>> feature/beta-solver
             testCase.verifyEqual(service.LastCancellationRequested,cancel);
             testCase.verifyTrue(any(observer.Messages == ...
                 "BRACE refits each grid point with one bounded search."));
