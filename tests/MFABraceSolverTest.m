@@ -564,13 +564,8 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
             % d = 1/(1+2e), so the fit uses the largest exchange rate e.
             obj = testCase.exchangeObjective([0.5 0.9], [-10 10]);
             d = 1/21;
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            settings = openmebius.mfa.SteadyStateOptions(Algorithm = "beta", ...
-                BetaFluxLimits = [-10 10]);
-=======
             settings = openmebius.mfa.SteadyStateOptions(Algorithm = "brace", ...
                 BraceFluxLimits = [-10 10]);
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
             log = strings(0, 2);
             fit = testCase.fit(obj, settings, MessageReporter = @record);
             testCase.assertEqual(fit.Flux, [10; 10], AbsTol = 1e-5);
@@ -580,21 +575,13 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
             testCase.verifyEqual(fit.Output.fluxLimits.effect, ...
                 20*d^2*(200*d + 80), RelTol = 1e-5);
             testCase.verifyEqual(log(log(:, 1) == "warning", 2), ...
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-                "Beta reached the FVA flux bounds [-10, 10] at r1. " + ...
-=======
                 "BRACE reached the FVA flux bounds [-10, 10] at r1. " + ...
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
                 "Wider bounds may lower the RSS by up to about 4.06. " + ...
                 "Widen both bounds and refit.");
 
             % Refits for confidence intervals and canceled fits stay silent.
             log = strings(0, 2);
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            refit = testCase.fit(obj, settings.withoutBetaVerification(), ...
-=======
             refit = testCase.fit(obj, settings.withoutBraceVerification(), ...
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
                 MessageReporter = @record);
             testCase.verifyEqual(refit.Flux, fit.Flux);
             testCase.verifyFalse(isfield(refit.Output, "fluxLimits"));
@@ -611,13 +598,8 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
         function fitInsideTheFluxBoundsIsNotReported(testCase)
             % The pools differ by 0.2 at an exchange rate of 2.
             obj = testCase.exchangeObjective([0.6 0.4], [-10 10]);
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            settings = openmebius.mfa.SteadyStateOptions(Algorithm = "beta", ...
-                BetaFluxLimits = [-10 10]);
-=======
             settings = openmebius.mfa.SteadyStateOptions(Algorithm = "brace", ...
                 BraceFluxLimits = [-10 10]);
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
             log = strings(0, 1);
             fit = testCase.fit(obj, settings, MessageReporter = @record);
             testCase.assertEqual(fit.Flux, [2; 2], AbsTol = 0.1);
@@ -630,22 +612,14 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
         end
 
         function fluxBoundReportSeparatesHarmlessContacts(testCase)
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            check = @openmebius.mfa.BetaFluxLimits.report;
-=======
             check = @openmebius.mfa.BraceFluxLimits.report;
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
             obj = testCase.exchangeObjective([0.5 0.5], [-10 10]);
             level = "";
             text = "";
             reached = check(obj, [1; 1], [10; 10], [-10 10], 0.44, @record);
             testCase.verifyEqual(reached.reactions, "r1");
             testCase.verifyEqual(level, "info");
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            testCase.verifyEqual(text, "Beta reached the FVA flux bounds [-10, 10] at r1. " + ...
-=======
             testCase.verifyEqual(text, "BRACE reached the FVA flux bounds [-10, 10] at r1. " + ...
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
                 "The effect on the RSS is below the gap tolerance.");
             % A zero lower bound excludes a reverse rate the data ask for.
             % The slope is -400, but the RSS of 100 limits the decrease.
@@ -662,11 +636,7 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
             reached = check(obj, eye(2), [0.35; 1], [-1 1], 0.01, @record);
             testCase.verifyEqual(reached, struct("reactions", "flux 2", "effect", NaN));
             testCase.verifyEqual(level, "warning");
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            testCase.verifyEqual(text, "Beta reached the FVA flux bounds [-1, 1] at flux 2. " + ...
-=======
             testCase.verifyEqual(text, "BRACE reached the FVA flux bounds [-1, 1] at flux 2. " + ...
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
                 "Widen both bounds and refit.");
             % It does not matter for a rate fixed by the measurements.
             reached = check(obj, [1; 0], [0.35; 1], [-1 1], 0.01, @fail);
@@ -722,11 +692,7 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
             p = openmebius.mfa.MFAProblem(Stoichiometry = [1 -1; 0 1], ...
                 RightHandSide = [0; 1], LowerBounds = [0; 0], UpperBounds = [0; 0], ...
                 IndependentMask = [false; true], BoundaryReactionMask = [false; true]);
-<<<<<<< HEAD:tests/MFABetaSolverTest.m
-            p = openmebius.mfa.BetaFluxDomain.directionalProblem(p, [1 2], limits);
-=======
             p = openmebius.mfa.BraceFluxDomain.directionalProblem(p, [1 2], limits);
->>>>>>> feature/beta-solver:tests/MFABraceSolverTest.m
             obj = openmebius.mfa.SteadyStateObjective(Problem = p, ...
                 RightHandSide = p.RightHandSide, Model = helpers.ExchangeNetworkModel(), ...
                 SubstrateEMUs = {eye(2)}, FragmentMask = true(4, 1), ...

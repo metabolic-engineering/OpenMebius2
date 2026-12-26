@@ -324,11 +324,7 @@ other final codes leave optimality unresolved.
 See [the solver description](architecture.md#bounded-steady-state-solver-brace)
 for limits and interpretation.
 
-<<<<<<< HEAD
-Beta keeps every one-way rate at or below `config.fluxUB` in the forward
-=======
 BRACE keeps every one-way rate at or below `config.fluxUB` in the forward
->>>>>>> feature/beta-solver
 and `-config.fluxLB` in the reverse direction. If these bounds may hold
 the RSS up, a warning in the log and the `MessageReporter` names the
 reactions. Widen both bounds and refit, for example with
