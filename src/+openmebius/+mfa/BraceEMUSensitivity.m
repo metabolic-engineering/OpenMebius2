@@ -51,9 +51,9 @@ classdef BraceEMUSensitivity
             if directional
                 n = 2;
             end
-            mask = objective.FragmentMask;
             experiments = numel(objective.SubstrateEMUs);
-            measured = nnz(mask) * experiments;
+            measured = nnz(objective.FragmentMask);
+            last = 0;
             J = zeros(measured, n);
             residual = zeros(measured, 1);
             for e = 1:experiments
@@ -128,7 +128,9 @@ classdef BraceEMUSensitivity
                     mdv(target) = val;
                     dmdv(target, :) = dv;
                 end
-                idx = (e-1)*nnz(mask) + (1:nnz(mask));
+                mask = objective.FragmentMask(:, e);
+                idx = last + (1:nnz(mask));
+                last = last + nnz(mask);
                 J(idx, :) = dmdv(mask, :) / objective.MeasurementStandardDeviation;
                 residual(idx) = (predicted(mask) - objective.ExperimentalMDV(mask, e)) ...
                     / objective.MeasurementStandardDeviation;

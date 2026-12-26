@@ -210,6 +210,46 @@ classdef MFAInputValidatorTest < matlab.unittest.TestCase
 
         end
 
+        function rejectsSelectedFragmentsFailingQualityCheck(testCase)
+
+            validator = openmebius.mfa.MFAInputValidator();
+            values = [0, 0.4; 0, 0.6; 0.7, 0.5; 0.7, 0.5];
+            labels = ["A"; "A"; "B"; "B"];
+            invalid = logical([1, 0; 1, 0; 1, 0; 1, 0]);
+
+            result = validator.validateMDV( ...
+                values, labels, logical([1, 1; 1, 1; 0, 1; 0, 1]), ...
+                InvalidMask = invalid, ExperimentNames = ["E1"; "E2"]);
+
+            testCase.verifyFalse(result.IsValid);
+            testCase.verifySubstring( ...
+                result.ErrorMessage, "selected fragments: A (E1).");
+
+            result = validator.validateMDV( ...
+                values, labels, logical([0, 1; 0, 1; 0, 1; 0, 1]), ...
+                InvalidMask = invalid);
+
+            testCase.verifyTrue(result.IsValid);
+
+        end
+
+        function checksMissingValuesPerExperiment(testCase)
+
+            validator = openmebius.mfa.MFAInputValidator();
+            values = [NaN, 0.4; NaN, 0.6];
+
+            accepted = validator.validateMDV( ...
+                values, ["A"; "A"], logical([0, 1; 0, 1]));
+            rejected = validator.validateMDV( ...
+                values, ["A"; "A"], true(2, 1), ...
+                ExperimentNames = ["E1"; "E2"]);
+
+            testCase.verifyTrue(accepted.IsValid);
+            testCase.verifyFalse(rejected.IsValid);
+            testCase.verifySubstring(rejected.ErrorMessage, "A (E1)");
+
+        end
+
         function rejectsMismatchedMDVMetadata(testCase)
 
             validator = openmebius.mfa.MFAInputValidator();

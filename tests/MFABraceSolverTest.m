@@ -403,6 +403,48 @@ classdef MFABraceSolverTest < matlab.unittest.TestCase
             end
         end
 
+        function experimentSpecificMaskIsUsedConsistently(testCase)
+            base = testCase.objective(helpers.BraceNetworkModel(Convolution = true));
+            mask = logical([1 0; 0 0; 1 1]);
+            y = base.ExperimentalMDV;
+            y(~mask) = NaN;
+            obj = openmebius.mfa.SteadyStateObjective(Problem = base.Problem, ...
+                RightHandSide = base.RightHandSide, Model = base.Model, ...
+                SubstrateEMUs = base.SubstrateEMUs, ExperimentalMDV = y, FragmentMask = mask, ...
+                EffluxPenalty = base.EffluxPenalty, MeasurementStandardDeviation = 0.1);
+            domain = openmebius.mfa.BraceFluxDomain(obj.Problem, obj.RightHandSide, 1e-8);
+            f = domain.Offset + domain.Map * 0.6;
+            step = domain.Map * 1e-5;
+            [J, r] = openmebius.mfa.BraceEMUSensitivity(obj, domain.Map).evaluate(obj, f);
+            testCase.verifyEqual(r, obj.residuals(f), AbsTol = 1e-12);
+            testCase.verifyEqual(J, (obj.residuals(f + step) - obj.residuals(f - step)) / 2e-5, AbsTol = 1e-8);
+            [lower, ~, upper] = openmebius.mfa.BraceEMUBounds(obj).lowerBound(f, zeros(size(f)));
+            testCase.verifyEqual([lower upper], obj.evaluate(0.6) * [1 1], RelTol = 1e-8);
+            [~, reference] = fminbnd(@(z) obj.evaluate(z), 0, 1, optimset('TolX', 1e-12));
+            fit = testCase.fit(obj, openmebius.mfa.SteadyStateOptions(Algorithm = "brace"));
+            testCase.verifyEqual(fit.ObjectiveValue, reference, AbsTol = 1e-6);
+            testCase.verifyLessThanOrEqual(fit.Output.lowerBound, reference + 1e-9);
+        end
+
+        function replicateFloorIgnoresUnselectedExperiments(testCase)
+            model = helpers.BraceNetworkModel();
+            network = model.Snapshot.toStruct();
+            network.globalMDVList(2, :) = [1 0 1 3 1];
+            network.globalMDVSize = 4;
+            model.Snapshot = openmebius.domain.model.EMUNetworkSnapshot(network);
+            p = testCase.problem([1; 1]);
+            obj = openmebius.mfa.SteadyStateObjective(Problem = p, ...
+                RightHandSide = p.RightHandSide, Model = model, ...
+                SubstrateEMUs = {eye(2), fliplr(eye(2))}, ...
+                ExperimentalMDV = [0.2 0.6; 0 0; 0.4 NaN; 0 0], ...
+                FragmentMask = logical([1 1; 0 0; 1 0; 0 0]), MeasurementStandardDeviation = 0.1);
+            lower = openmebius.mfa.BraceEMUBounds(obj).lowerBound([0.5; 0.5], [0.5; 0.5]);
+            testCase.verifyEqual(lower, 2, AbsTol = 1e-8);
+            proof = openmebius.mfa.BraceCertificate.verify(obj, 0.3, MaxNodes = 1);
+            testCase.verifyGreaterThanOrEqual(proof.lowerBound, 2 - 1e-8);
+            testCase.verifyLessThanOrEqual(proof.lowerBound, obj.evaluate(0.3));
+        end
+
         function relaxationRetainsImprovingPointsInSubdomains(testCase)
             obj = testCase.objective(helpers.BraceNetworkModel(Convolution = true));
             domain = openmebius.mfa.BraceFluxDomain(obj.Problem, obj.RightHandSide, 1e-8);

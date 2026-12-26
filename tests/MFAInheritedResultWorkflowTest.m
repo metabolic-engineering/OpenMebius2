@@ -23,6 +23,23 @@ classdef MFAInheritedResultWorkflowTest < matlab.unittest.TestCase
             testCase.verifyEqual(session.Result.fluxResult0001.time, int32(125));
         end
 
+        function thresholdIsCalculatedAgain(testCase)
+            % Results saved by older versions can hold a threshold for a
+            % wrong number of residual degrees of freedom.
+            data = helpers.inheritedOptimizationData();
+            data.MDVExp = [0.2; 0.5; 0.3];
+            data.MDVFragList = ["F"; "F"; "F"];
+            data.MDVFragMask = int8([1; 1; 1]);
+            data.fluxResult.iteration0001.MDV = [0.3; 0.4; 0.3];
+            data.fluxResult.iteration0002.MDV = [0.2; 0.5; 0.3];
+            data.threshold = 100;
+            [workflow, ~, context, session, settings, data] = testCase.fixture(data);
+            workflow.run(helpers.InheritedModelStub(), [], 1, ...
+                settings, context, session, 'bat_new', data);
+            testCase.verifyEqual(session.Result.threshold, ...
+                chi2inv(0.95, 1), AbsTol = 1e-12);
+        end
+
         function braceIntervalRefitsUseOneWayRateProblem(testCase)
             % FVA stores signed half-intervals. One-way BRACE rates cannot
             % be negative, so interval refits need the directional problem.
@@ -140,8 +157,10 @@ classdef MFAInheritedResultWorkflowTest < matlab.unittest.TestCase
         end
     end
     methods (Static, Access = private)
-        function [workflow, inputWorkflow, context, session, settings, data] = fixture()
-            data = helpers.inheritedOptimizationData();
+        function [workflow, inputWorkflow, context, session, settings, data] = fixture(data)
+            arguments
+                data = helpers.inheritedOptimizationData()
+            end
             experimental = openmebius.mfa.MFAExperimentalData( ...
                 ExperimentalMDV = data.MDVExp, FragmentLabels = data.MDVFragList, ...
                 FragmentMask = data.MDVFragMask);

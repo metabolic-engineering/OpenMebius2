@@ -62,8 +62,11 @@ classdef ResultInformationServiceTest < matlab.unittest.TestCase
                 information.MDVDegreesOfFreedom, 4);
             testCase.verifyEqual( ...
                 information.EffluxDegreesOfFreedom, 2);
+            % Three fluxes of the model and the two freed rates.
             testCase.verifyEqual( ...
-                information.ModelDegreesOfFreedom, 3);
+                information.ModelDegreesOfFreedom, 5);
+            testCase.verifyEqual( ...
+                information.ResidualDegreesOfFreedom, 1);
             testCase.verifyEqual( ...
                 information.MDVRSSContribution, 8, AbsTol = 1e-9);
             testCase.verifyEqual( ...
@@ -86,6 +89,20 @@ classdef ResultInformationServiceTest < matlab.unittest.TestCase
                 @() service.load( ...
                 workspace, ["a"; "b"], ["A"; "B"], 3), ...
                 "OpenMebius2:ResultInformation:SelectionRequired");
+
+        end
+
+        function countsExperimentSpecificSelection(testCase)
+
+            workspace = helpers.ResultInformationWorkspaceStub();
+            workspace.Data = ResultInformationServiceTest.resultData();
+            workspace.Data.MDVFragMask = int8([1, 0; 1, 0; 1, 1; 1, 1]);
+
+            information = openmebius.application.result ...
+                .ResultInformationService().load( ...
+                workspace, "batch-1", "name", 1);
+
+            testCase.verifyEqual(information.MDVDegreesOfFreedom, 3);
 
         end
 
